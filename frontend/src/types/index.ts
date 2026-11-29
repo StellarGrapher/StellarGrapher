@@ -101,6 +101,7 @@ export interface ContractFunctionSpec {
   name: string;
   inputs: { name: string; type: string }[];
   outputs: string[];
+  doc?: string;
 }
 
 export interface ContractEventSpec {
@@ -115,10 +116,12 @@ export type ContractTypeDef =
   | { kind: "struct"; name: string; doc?: string; fields: { name: string; type: string }[] }
   | { kind: "union"; name: string; doc?: string; cases: { name: string; types: string[] }[] }
   | { kind: "enum"; name: string; doc?: string; cases: { name: string; value: number }[] }
-  | { kind: "error"; name: string; doc?: string; cases: { name: string; value: number }[] };
+  | { kind: "error"; name: string; doc?: string; cases: { name: string; value: number; doc?: string }[] };
 
 export interface ContractWasmInfo {
   size: number;
+  /** False when the WASM carries no readable contract spec section. */
+  hasSpec?: boolean;
   functions: ContractFunctionSpec[];
   events: ContractEventSpec[];
   types: ContractTypeDef[];

@@ -25,6 +25,13 @@ const endpoints: Endpoint[] = [
   },
   {
     method: "GET",
+    path: "/api/contract/:id/abi",
+    description: "Functions, events, and errors parsed from the contract's spec.",
+    example: "/api/contract/CDPUJYCTPGPEGS6MBXYLEWTYSGCPVKUHCURLF2ORT3RAVL5TF5JKIAI5/abi",
+    notes: "Returns 404 when the contract has no spec section.",
+  },
+  {
+    method: "GET",
     path: "/api/contract/:id/events",
     description: "Events emitted by the contract.",
     params: "limit (default 50, max 100), cursor",
@@ -68,6 +75,14 @@ const endpoints: Endpoint[] = [
   },
   {
     method: "GET",
+    path: "/api/search",
+    description: "Search contracts, transactions, accounts, and ledgers.",
+    params: "q (required)",
+    example: "/api/search?q=4064026",
+    notes: "Free-text terms match event data and need the indexer.",
+  },
+  {
+    method: "GET",
     path: "/api/tx/:hash",
     description: "Transaction detail plus decoded Soroban invocation (function/args) and resource usage, if any.",
     example: "/api/tx/c4a99120ad6b2c66d4b705b76e334f60c2c99af3f70d8b03be02c9df7dfe2fa6",
@@ -87,7 +102,8 @@ export default function DocsPage() {
       <p className="text-prism-muted text-sm mb-8 max-w-2xl">
         Read-only JSON endpoints backing the explorer — the same data layer the UI uses. All GET routes are
         rate-limited to 30 requests/minute per client; <code className="font-mono">/simulate</code> to
-        10/minute. No API key required.
+        10/minute. No API key required. Errors are returned as{" "}
+        <code className="font-mono">{"{ error: { code, message, details? } }"}</code>.
       </p>
 
       <div className="space-y-6">

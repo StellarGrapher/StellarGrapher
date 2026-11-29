@@ -5,6 +5,7 @@ export interface ParsedFunctionSpec {
   name: string;
   inputs: { name: string; type: string }[];
   outputs: string[];
+  doc?: string;
 }
 
 /** One field of a declared event, and whether it rides in the topic list or the data payload. */
@@ -51,6 +52,11 @@ function readSpecEntries(wasm: Buffer): xdr.ScSpecEntry[] {
   }
 }
 
+/** Whether the contract embeds a spec section with at least one readable entry. */
+export function hasContractSpec(wasm: Buffer): boolean {
+  return readSpecEntries(wasm).length > 0;
+}
+
 /**
  * Parse the functions a contract exposes from its embedded spec (ABI).
  * Returns [] when the contract embeds no spec.
@@ -68,6 +74,7 @@ export function parseContractSpec(wasm: Buffer): ParsedFunctionSpec[] {
             type: specTypeToString(input.type()),
           })),
           outputs: fn.outputs().map(specTypeToString),
+          doc: fn.doc().toString() || undefined,
         };
       });
   } catch {
@@ -86,7 +93,7 @@ export type ParsedTypeDef =
   | { kind: "struct"; name: string; doc?: string; fields: { name: string; type: string }[] }
   | { kind: "union"; name: string; doc?: string; cases: { name: string; types: string[] }[] }
   | { kind: "enum"; name: string; doc?: string; cases: { name: string; value: number }[] }
-  | { kind: "error"; name: string; doc?: string; cases: { name: string; value: number }[] };
+  | { kind: "error"; name: string; doc?: string; cases: { name: string; value: number; doc?: string }[] };
 
 /**
  * Parse the structs, unions and enums a contract defines.
@@ -158,6 +165,7 @@ export function parseContractTypes(wasm: Buffer): ParsedTypeDef[] {
             cases: def.cases().map((errorCase) => ({
               name: errorCase.name().toString(),
               value: errorCase.value(),
+              doc: errorCase.doc().toString() || undefined,
             })),
           });
           break;

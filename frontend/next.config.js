@@ -36,6 +36,8 @@ const isHttpsDeployment =
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  // Gzips pages and assets. API routes also negotiate Brotli (src/lib/compression.ts).
+  compress: true,
   async headers() {
     return [
       {

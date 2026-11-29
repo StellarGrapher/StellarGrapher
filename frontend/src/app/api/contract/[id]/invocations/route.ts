@@ -5,6 +5,8 @@ import { INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { xdr, scValToNative } from "@stellar/stellar-sdk";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
@@ -146,7 +148,7 @@ function parseSort(url: URL): { field: SortField; direction: SortDirection } | n
   return { field, direction: direction ?? "desc" };
 }
 
-export async function GET(req: Request, { params }: Params) {
+export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
 
   const limited = rateLimitRequest(req, {
@@ -170,7 +172,7 @@ export async function GET(req: Request, { params }: Params) {
   if (format === "csv") {
     const request = parsePageRequest(url, INVOCATION_PAGE_SIZE);
     if (!request) {
-      return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+      return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
     }
 
     const { items } = await getInvocationHistoryPage(params.id, request);
@@ -202,15 +204,15 @@ export async function GET(req: Request, { params }: Params) {
 
   const request = parsePageRequest(url, INVOCATION_PAGE_SIZE);
   if (!request) {
-    return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
   const sort = parseSort(url);
   if (url.searchParams.has("sort") && !sort) {
-    return NextResponse.json({ error: "Invalid sort" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_SORT", "Invalid sort", { headers: cors });
   }
   if (url.searchParams.has("dir") && !sort) {
-    return NextResponse.json({ error: "Invalid sort direction" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_SORT", "Invalid sort direction", { headers: cors });
   }
   const { items, nextCursor } = await getInvocationHistoryPage(params.id, request);
 
@@ -235,4 +237,14 @@ export async function GET(req: Request, { params }: Params) {
     decodedArgs: decodeArgs(item.args),
   }));
   return NextResponse.json({ invocations, nextCursor }, { headers: cors });
-}
+}, (req, res) => {
+  for (const [key, value] of Object.entries(corsHeaders(req))) res.headers.set(key, value);
+  return res;
+});
+
+export const { POST, PUT, PATCH, DELETE } = {
+  POST: methodNotAllowed("GET, OPTIONS"),
+  PUT: methodNotAllowed("GET, OPTIONS"),
+  PATCH: methodNotAllowed("GET, OPTIONS"),
+  DELETE: methodNotAllowed("GET, OPTIONS"),
+};

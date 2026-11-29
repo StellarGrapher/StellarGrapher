@@ -8,6 +8,7 @@ import type {
 } from "@/types";
 import {
   decodeInvocation,
+  hasContractSpec,
   parseContractEvents,
   parseContractSpec,
   parseContractTypes,
@@ -182,6 +183,7 @@ export async function getContractWasmInfo(contractId: string): Promise<ContractW
     const wasm = await server().getContractWasmByContractId(contractId);
     const result: ContractWasmInfo = {
       size: wasm.length,
+      hasSpec: hasContractSpec(wasm),
       functions: parseContractSpec(wasm),
       events: parseContractEvents(wasm),
       types: parseContractTypes(wasm),

@@ -4,6 +4,8 @@ import { coerceArgInput } from "@/lib/xdr";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import type { ContractTypeDef } from "@/types";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +86,7 @@ function extractGasEstimate(result: unknown): GasEstimate | null {
   };
 }
 
-export async function POST(req: Request, { params }: Params) {
+export const POST = apiRoute(async (req: Request, { params }: Params) => {
   const limited = rateLimitRequest(req, { scope: "contract-simulate", max: 10 });
   if (limited) return limited;
 
@@ -94,23 +96,23 @@ export async function POST(req: Request, { params }: Params) {
 
   const raw = await readCappedBody(req, MAX_BODY_BYTES);
   if (raw === null) {
-    return NextResponse.json({ error: "Request body too large" }, { status: 413 });
+    return apiError(413, "PAYLOAD_TOO_LARGE", "Request body too large");
   }
 
   let body: SimulateBody;
   try {
     body = JSON.parse(raw);
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return apiError(400, "INVALID_JSON", "Invalid JSON body");
   }
 
   if (!body?.functionName) {
-    return NextResponse.json({ error: "Missing required field: functionName" }, { status: 400 });
+    return apiError(400, "MISSING_PARAMETER", "Missing required field: functionName");
   }
 
   const args = body.args ?? [];
   if (!Array.isArray(args)) {
-    return NextResponse.json({ error: "args must be an array" }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", "args must be an array");
   }
 
   // Only check the count when the contract's spec declares the function; without
@@ -118,12 +120,10 @@ export async function POST(req: Request, { params }: Params) {
   const wasm = body.types ? null : await getContractWasmInfo(params.id);
   const declared = wasm?.functions.find((f) => f.name === body.functionName);
   if (declared && args.length > declared.inputs.length) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: `${declared.name} takes ${declared.inputs.length} argument(s), but ${args.length} were given`,
-      },
-      { status: 400 }
+    return apiError(
+      400,
+      "INVALID_ARGUMENTS",
+      `${declared.name} takes ${declared.inputs.length} argument(s), but ${args.length} were given`
     );
   }
 
@@ -133,9 +133,13 @@ export async function POST(req: Request, { params }: Params) {
     const gas = extractGasEstimate(result);
     return NextResponse.json(gas ? { ...result, gas } : result);
   } catch (err) {
-    return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : "Invalid arguments" },
-      { status: 400 }
-    );
+    return apiError(400, "INVALID_ARGUMENTS", err instanceof Error ? err.message : "Invalid arguments");
   }
-}
+});
+
+export const { GET, PUT, PATCH, DELETE } = {
+  GET: methodNotAllowed("POST, OPTIONS"),
+  PUT: methodNotAllowed("POST, OPTIONS"),
+  PATCH: methodNotAllowed("POST, OPTIONS"),
+  DELETE: methodNotAllowed("POST, OPTIONS"),
+};

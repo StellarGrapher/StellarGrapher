@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { lookupStorageEntry, parseStorageKeyInput, type StorageKeyKind } from "@/lib/soroban";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +11,7 @@ interface Params { params: { id: string } }
 
 const VALID_KINDS: StorageKeyKind[] = ["symbol", "string", "u32", "address"];
 
-export async function GET(req: Request, { params }: Params) {
+export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const limited = rateLimitRequest(req, { scope: "contract-storage" });
   if (limited) return limited;
 
@@ -23,20 +25,27 @@ export async function GET(req: Request, { params }: Params) {
   const durability = searchParams.get("durability") === "temporary" ? "temporary" : "persistent";
 
   if (!key) {
-    return NextResponse.json({ error: "Missing required query param: key" }, { status: 400 });
+    return apiError(400, "MISSING_PARAMETER", "Missing required query param: key");
   }
   if (!kind || !VALID_KINDS.includes(kind)) {
-    return NextResponse.json({ error: `kind must be one of: ${VALID_KINDS.join(", ")}` }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", `kind must be one of: ${VALID_KINDS.join(", ")}`);
   }
 
   try {
     const scKey = parseStorageKeyInput(key, kind);
     const entry = await lookupStorageEntry(params.id, scKey, durability);
     if (!entry) {
-      return NextResponse.json({ error: "No entry found for that key" }, { status: 404 });
+      return apiError(404, "STORAGE_ENTRY_NOT_FOUND", "No entry found for that key");
     }
     return NextResponse.json(entry);
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Invalid key" }, { status: 400 });
+    return apiError(400, "INVALID_STORAGE_KEY", err instanceof Error ? err.message : "Invalid key");
   }
-}
+});
+
+export const { POST, PUT, PATCH, DELETE } = {
+  POST: methodNotAllowed("GET, OPTIONS"),
+  PUT: methodNotAllowed("GET, OPTIONS"),
+  PATCH: methodNotAllowed("GET, OPTIONS"),
+  DELETE: methodNotAllowed("GET, OPTIONS"),
+};

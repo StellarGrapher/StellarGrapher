@@ -11,8 +11,14 @@ Unreleased changes live on `main` until a tagged release is cut.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** every API error is now `{ error: { code, message, details? } }`; the former top-level `error` string, `code`, `rpcUrl` and `docsUrl` fields moved into it (#51)
+
 ### Added
 - The explorer transaction list scrolls infinitely through history and filters by Soroban operation type, a network stats page charts recent transaction fees, and contract invocations can be copied as cURL (#25, #26, #27, #28)
+- `/api/contract/[id]/abi` returns the parsed contract spec (#52)
+- `/api/search` returns categorised hits across contracts, transactions, accounts and ledgers (#50)
+- API responses over 1 KB are compressed with Brotli or gzip (#49)
 - Event log topic filter, a "Recently Viewed" list on the explorer dashboard, and print/PDF export of contract snapshots (#37, #39, #40)
 - Contract pages and APIs gain TTL details, CSV exports, bookmarks, sortable history APIs, invocation argument decoding, keyboard shortcuts, and safer XDR navigation (PRs #172, #171, #158, #157, #156, #155, #154)
 - Indexer improvements add contract filtering, batching/checkpointed backfills, token and storage-change indexing, retention, failover, and query/pool diagnostics (PRs #168, #167, #165, #164, #162, #160)

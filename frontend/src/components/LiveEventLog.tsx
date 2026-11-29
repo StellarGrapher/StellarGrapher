@@ -6,6 +6,7 @@ import SectionHeader from "./SectionHeader";
 import EmptyState from "./EmptyState";
 import { filterEventsByTopic } from "@/lib/event-filter";
 import type { ContractEvent, ContractEventSpec } from "@/types";
+import { apiErrorMessage } from "@/lib/api-error-message";
 
 interface Props {
   contractId: string;
@@ -77,7 +78,7 @@ export default function LiveEventLog({
         const res = await fetch(`/api/contract/${contractId}/events`);
         const data = await res.json();
         if (!res.ok || data.error) {
-          setError(data.error ?? "The RPC node rejected the request.");
+          setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
           return;
         }
         setEvents(data.events);

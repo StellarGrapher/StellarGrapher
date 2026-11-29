@@ -3,6 +3,8 @@ import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/l
 import { getIndexedGaps } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +116,15 @@ function extractExpirationLedger(entry: unknown): number | null {
   );
 }
 
-export async function GET(req: Request, { params }: Params) {
+/** Pointers that help a self-hoster work out why a lookup failed. */
+function errorDetails() {
+  return {
+    rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? null,
+    docsUrl: "https://github.com/prism-explorer/prism#self-hosting",
+  };
+}
+
+export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const limited = rateLimitRequest(req, { scope: "contract-info" });
   if (limited) return withCors(req, limited);
 
@@ -130,15 +140,7 @@ export async function GET(req: Request, { params }: Params) {
     if (isRpcUnreachableError(err)) {
       return withCors(
         req,
-        NextResponse.json(
-          {
-            error: "RPC unreachable",
-            code: "RPC_UNREACHABLE",
-            rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? null,
-            docsUrl: "https://github.com/prism-explorer/prism#self-hosting",
-          },
-          { status: 502 }
-        )
+        apiError(502, "RPC_UNREACHABLE", "RPC unreachable", { details: errorDetails() })
       );
     }
     throw err;
@@ -147,15 +149,7 @@ export async function GET(req: Request, { params }: Params) {
   if (!info) {
     return withCors(
       req,
-      NextResponse.json(
-        {
-          error: "Contract not found or unreachable",
-          code: "CONTRACT_NOT_FOUND",
-          rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? null,
-          docsUrl: "https://github.com/prism-explorer/prism#self-hosting",
-        },
-        { status: 404 }
-      )
+      apiError(404, "CONTRACT_NOT_FOUND", "Contract not found or unreachable", { details: errorDetails() })
     );
   }
   const wasm = info.executable === "wasm" ? await getContractWasmInfo(params.id) : null;
@@ -178,4 +172,11 @@ export async function GET(req: Request, { params }: Params) {
     req,
     NextResponse.json({ ...info, historyGaps, wasmSize, resourceLimits, expirationLedger })
   );
-}
+}, withCors);
+
+export const { POST, PUT, PATCH, DELETE } = {
+  POST: methodNotAllowed("GET, OPTIONS"),
+  PUT: methodNotAllowed("GET, OPTIONS"),
+  PATCH: methodNotAllowed("GET, OPTIONS"),
+  DELETE: methodNotAllowed("GET, OPTIONS"),
+};
