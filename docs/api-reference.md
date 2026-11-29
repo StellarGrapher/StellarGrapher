@@ -5,8 +5,8 @@ same API the explorer UI calls, so it is stable enough to build against. This
 page documents the available endpoints and, in detail, the rate-limiting model
 downstream consumers must implement back-off around.
 
-All responses are JSON. Errors use an `{ "error": "..." }` (or route-specific)
-shape with an appropriate HTTP status code.
+Responses are JSON (the CSV exports excepted). Errors always use the
+[structured error shape](#errors) with an appropriate HTTP status code.
 
 ## Endpoints
 
@@ -21,10 +21,104 @@ shape with an appropriate HTTP status code.
 | `GET`  | `/api/contract/[id]/events`            | Paginated emitted events (cursor-based).                           |
 | `GET`  | `/api/contract/[id]/wasm`              | WASM bytecode size and parsed ABI/spec.                            |
 | `POST` | `/api/contract/[id]/simulate`          | Read-only contract simulation (dry run).                           |
+| `GET`  | `/api/contract/[id]/abi`               | Functions, events and errors from the contract's spec.             |
+| `GET`  | `/api/account/[id]/contracts`          | Paginated contracts deployed by an account (requires the indexer). |
+| `GET`  | `/api/search?q=<term>`                 | Categorised search hits.                                           |
 
 Paginated endpoints accept `?limit=` and `?cursor=` query parameters; see
 [ADR 0001](../adr/0001-cursor-based-pagination.md) for why pagination is
 cursor-based rather than offset-based.
+
+## Contract ABI
+
+`GET /api/contract/[id]/abi` returns the ABI parsed from the WASM's
+`contractspecv0` section. `docs` is an empty string when the contract has none.
+User-defined types appear in signatures by name; `/wasm` returns their
+definitions.
+
+```json
+{
+  "functions": [
+    { "name": "get", "inputs": [{ "name": "id", "type": "U32" }], "outputs": ["Result<Note>"], "docs": "" }
+  ],
+  "events": [
+    {
+      "name": "NoteWritten",
+      "prefixTopics": ["note_written"],
+      "params": [{ "name": "id", "type": "U32", "location": "topic" }],
+      "dataFormat": "map",
+      "docs": ""
+    }
+  ],
+  "errors": [{ "enum": "Error", "name": "NotFound", "code": 1, "docs": "" }]
+}
+```
+
+A contract with no spec section, including any Stellar Asset Contract, answers
+`404` with `NO_CONTRACT_SPEC`.
+
+## Search
+
+`GET /api/search?q=<term>` (at most 200 characters) always returns all four
+categories:
+
+```json
+{
+  "contracts": [],
+  "transactions": [],
+  "accounts": [],
+  "ledgers": [{ "id": "4064026", "type": "ledger", "label": "Ledger 4064026" }]
+}
+```
+
+A transaction hash, contract ID, account address or ledger sequence is looked up
+directly, and an unknown one returns empty arrays. Any other term searches
+indexed event topics and values, filling `contracts` and `transactions`; without
+an indexer those searches return nothing.
+
+## Errors
+
+Every `4xx` and `5xx` response has this body. `details` is optional.
+
+```json
+{ "error": { "code": "LEDGER_NOT_FOUND", "message": "Ledger not found" } }
+```
+
+Match on `code`; the wording of `message` may change.
+
+| Code                      | Status | Meaning                                                        |
+| ------------------------- | ------ | -------------------------------------------------------------- |
+| `MISSING_PARAMETER`       | 400    | A required query parameter or body field is absent.            |
+| `INVALID_PARAMETER`       | 400    | A parameter has an unacceptable value.                         |
+| `INVALID_LEDGER_SEQUENCE` | 400    | The ledger sequence is not a 32-bit unsigned integer.          |
+| `INVALID_CURSOR`          | 400    | The pagination cursor is malformed.                            |
+| `INVALID_SORT`            | 400    | Unknown sort field or direction.                               |
+| `INVALID_JSON`            | 400    | The request body is not valid JSON.                            |
+| `INVALID_ARGUMENTS`       | 400    | Simulation arguments don't fit the function.                   |
+| `INVALID_STORAGE_KEY`     | 400    | The storage key can't be encoded as the requested kind.        |
+| `NOT_A_WASM_CONTRACT`     | 400    | `/wasm` was asked about a Stellar Asset Contract.              |
+| `NOT_FOUND`               | 404    | No such API endpoint.                                          |
+| `CONTRACT_NOT_FOUND`      | 404    | The contract doesn't exist or couldn't be read.                |
+| `NO_CONTRACT_SPEC`        | 404    | The contract has no spec section.                              |
+| `TRANSACTION_NOT_FOUND`   | 404    | The transaction couldn't be fetched.                           |
+| `LEDGER_NOT_FOUND`        | 404    | The ledger couldn't be fetched.                                |
+| `STORAGE_ENTRY_NOT_FOUND` | 404    | No storage entry exists for that key.                          |
+| `METHOD_NOT_ALLOWED`      | 405    | The endpoint doesn't support that method; see `Allow`.         |
+| `PAYLOAD_TOO_LARGE`       | 413    | The request body is over the size limit.                       |
+| `RATE_LIMITED`            | 429    | Over the rate limit; `details.retryAfter` is in seconds.       |
+| `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
+| `INDEXER_NOT_CONFIGURED`  | 501    | The endpoint needs the indexer.                                |
+| `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |
+| `UPSTREAM_ERROR`          | 502    | Horizon or the RPC node failed to answer the request.          |
+
+## Compression
+
+API responses over 1 KB are compressed with Brotli or gzip according to
+`Accept-Encoding`. Check with:
+
+```sh
+curl --compressed -D - -o /dev/null http://localhost:3000/api/tx/<hash>
+```
 
 ## Rate limiting
 
@@ -45,6 +139,9 @@ block the others. Counters live in memory, one set per process.
 | `/api/contract/[id]/events`                      | `contract-events`          | 30 / min   |
 | `/api/contract/[id]/wasm`                        | `contract-wasm`            | 30 / min   |
 | `/api/contract/[id]/simulate`                    | `contract-simulate`        | **10 / min** |
+| `/api/contract/[id]/abi`                         | `contract-abi`             | 30 / min   |
+| `/api/account/[id]/contracts`                    | `account-contracts`        | 30 / min   |
+| `/api/search`                                    | `search`                   | 30 / min   |
 
 The window is 60 seconds for every scope.
 
@@ -67,7 +164,7 @@ HTTP/1.1 429 Too Many Requests
 Content-Type: application/json
 Retry-After: 42
 
-{ "error": "Rate limit exceeded. Try again shortly." }
+{ "error": { "code": "RATE_LIMITED", "message": "Rate limit exceeded. Try again shortly.", "details": { "retryAfter": 42 } } }
 ```
 
 `Retry-After` is always an integer number of **seconds** (for example `42`). It

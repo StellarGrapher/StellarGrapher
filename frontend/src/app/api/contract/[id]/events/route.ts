@@ -3,6 +3,8 @@ import { getContractEventsPage } from "@/lib/soroban";
 import { parsePageRequest } from "@/lib/history-cursor";
 import { EVENT_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +75,7 @@ function parseSort(url: URL): { sort: SortKey; dir: SortDir } | null {
   return { sort: rawSort, dir: rawDir ?? "desc" };
 }
 
-export async function GET(req: Request, { params }: Params) {
+export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
 
   const limited = rateLimitRequest(req, { scope: "contract-events" });
@@ -88,15 +90,12 @@ export async function GET(req: Request, { params }: Params) {
   if (format === "csv") {
     const request = parsePageRequest(url, EVENT_PAGE_SIZE);
     if (!request) {
-      return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+      return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
     }
 
     const { items, error } = await getContractEventsPage(params.id, request);
     if (error) {
-      return NextResponse.json(
-        { events: [], nextCursor: null, error },
-        { status: 502, headers: cors }
-      );
+      return apiError(502, "UPSTREAM_ERROR", error, { headers: cors });
     }
 
     const header = ["ledger", "timestamp", "type", "topic", "value", "txHash"];
@@ -120,28 +119,35 @@ export async function GET(req: Request, { params }: Params) {
 
   const request = parsePageRequest(url, EVENT_PAGE_SIZE);
   if (!request) {
-    return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
   const sort = parseSort(url);
   if (url.searchParams.has("sort") && !sort) {
-    return NextResponse.json({ error: "Invalid sort" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_SORT", "Invalid sort", { headers: cors });
   }
   if (url.searchParams.has("dir") && !sort) {
-    return NextResponse.json({ error: "Invalid sort direction" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_SORT", "Invalid sort direction", { headers: cors });
   }
 
   const { items, nextCursor, error } = await getContractEventsPage(params.id, request);
 
   if (error) {
-    return NextResponse.json(
-      { events: items, nextCursor, error },
-      { status: 502, headers: cors }
-    );
+    return apiError(502, "UPSTREAM_ERROR", error, { headers: cors });
   }
   const events = sort ? sortEvents(items, sort.sort, sort.dir) : items;
   return NextResponse.json({ events, nextCursor, error: null }, { headers: cors });
-}
+}, (req, res) => {
+  for (const [key, value] of Object.entries(corsHeaders(req))) res.headers.set(key, value);
+  return res;
+});
+
+export const { POST, PUT, PATCH, DELETE } = {
+  POST: methodNotAllowed("GET, OPTIONS"),
+  PUT: methodNotAllowed("GET, OPTIONS"),
+  PATCH: methodNotAllowed("GET, OPTIONS"),
+  DELETE: methodNotAllowed("GET, OPTIONS"),
+};
 
 function sortEvents(
   items: Awaited<ReturnType<typeof getContractEventsPage>>["items"],
