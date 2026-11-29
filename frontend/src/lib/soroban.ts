@@ -1,4 +1,4 @@
-import { Account, Address, BASE_FEE, Contract, Keypair, Networks, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, BASE_FEE, Contract, Keypair, Networks, StrKey, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
 import type {
   ContractEvent,
   ContractInfo,
@@ -14,6 +14,8 @@ import {
   scValToDisplay,
 } from "./xdr";
 import { config } from "./config";
+import { parseWasmSections } from "./wasm-sections";
+import { MAX_TTL_IDS } from "./ttl";
 import type { HistoryPage, PageRequest } from "./history-cursor";
 import { EVENT_PAGE_SIZE, INVOCATION_PAGE_SIZE } from "./contract-lists";
 import {
@@ -110,6 +112,31 @@ export async function getContractInfo(contractId: string): Promise<ContractInfo 
   };
 }
 
+/**
+ * Remaining TTL in ledgers for several contracts' instance entries, in one RPC
+ * call. Contracts the RPC doesn't return are left out, as is everything when
+ * the lookup fails.
+ */
+export async function getContractTtls(contractIds: string[]): Promise<Record<string, number>> {
+  const ids = Array.from(new Set(contractIds))
+    .filter((id) => StrKey.isValidContract(id))
+    .slice(0, MAX_TTL_IDS);
+  if (ids.length === 0) return {};
+  try {
+    const res = await server().getLedgerEntries(...ids.map((id) => new Contract(id).getFootprint()));
+    const ttls: Record<string, number> = {};
+    for (const entry of res.entries) {
+      if (entry.liveUntilLedgerSeq === undefined) continue;
+      const id = Address.fromScAddress(entry.key.contractData().contract()).toString();
+      ttls[id] = Math.max(0, entry.liveUntilLedgerSeq - res.latestLedger);
+    }
+    return ttls;
+  } catch (err) {
+    console.warn("[soroban] could not fetch contract TTLs", err);
+    return {};
+  }
+}
+
 /** The input kinds the storage-key lookup form accepts. */
 export type StorageKeyKind = "symbol" | "string" | "u32" | "address";
 
@@ -182,6 +209,7 @@ export async function getContractWasmInfo(contractId: string): Promise<ContractW
     const wasm = await server().getContractWasmByContractId(contractId);
     const result: ContractWasmInfo = {
       size: wasm.length,
+      sections: parseWasmSections(wasm),
       functions: parseContractSpec(wasm),
       events: parseContractEvents(wasm),
       types: parseContractTypes(wasm),

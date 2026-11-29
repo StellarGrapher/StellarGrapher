@@ -6,6 +6,7 @@ import type { ContractFunctionSpec, ContractTypeDef } from "@/types";
 import { describeContractError } from "@/lib/contract-error";
 import type { SimulationResult } from "@/lib/soroban";
 import { formatNumber } from "@/lib/format";
+import { isOptionalType, validateArg } from "@/lib/arg-validation";
 
 interface Props {
   contractId: string;
@@ -17,48 +18,37 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
   const [selected, setSelected] = useState(functions[0]?.name ?? "");
   const fn = functions.find((f) => f.name === selected);
   const [values, setValues] = useState<Record<string, string>>({});
-  const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [pending, startTransition] = useTransition();
 
   function handleSelect(name: string) {
     setSelected(name);
     setValues({});
-    setJsonErrors({});
+    setSubmitted(false);
     setResult(null);
   }
 
-  function validateJsonArg(name: string, value: string, type: string): string | null {
-    if (!value.trim()) return null;
-    if (!needsJsonValidation(type)) return null;
-    try {
-      JSON.parse(value);
-      return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : "Invalid JSON";
-    }
-  }
-
-  function handleArgChange(name: string, value: string, type: string) {
+  function handleArgChange(name: string, value: string) {
     setValues((v) => ({ ...v, [name]: value }));
-    const error = validateJsonArg(name, value, type);
-    setJsonErrors((e) => {
-      if (error) return { ...e, [name]: error };
-      const { [name]: _, ...rest } = e;
-      return rest;
-    });
+    setResult(null);
   }
 
-  function needsJsonValidation(type: string): boolean {
-    return /^(Vec|Map)</.test(type.trim()) || 
-           types.some((t) => t.name === type.trim() && (t.kind === "struct" || t.kind === "union"));
+  // Type errors show as soon as a value is typed; "required" waits for a submit.
+  const errors: Record<string, string> = {};
+  for (const input of fn?.inputs ?? []) {
+    const error = validateArg(values[input.name] ?? "", input.type, types);
+    if (error) errors[input.name] = error;
   }
-
-  const hasJsonErrors = Object.keys(jsonErrors).length > 0;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!fn || hasJsonErrors) return;
+    if (!fn) return;
+    setSubmitted(true);
+    if (Object.keys(errors).length > 0) {
+      setResult(null);
+      return;
+    }
     const args = fn.inputs.map((input) => ({ value: values[input.name] ?? "", type: input.type }));
     startTransition(async () => {
       const res = await simulateInvocationAction(contractId, fn.name, args, types);
@@ -85,7 +75,7 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
         Simulates the call against current ledger state — read-only, nothing is signed or submitted, no
         funds at risk.
       </p>
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <select
           value={selected}
           onChange={(e) => handleSelect(e.target.value)}
@@ -102,22 +92,33 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
           <div className="space-y-2">
             {fn.inputs.map((input) => {
               const inputId = `${fn.name}-${input.name}`;
-              const error = jsonErrors[input.name];
+              const error =
+                submitted || (values[input.name] ?? "") !== "" ? errors[input.name] : undefined;
               return (
                 <div key={input.name} className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <label htmlFor={inputId} className="text-xs font-mono text-prism-muted w-32 shrink-0 truncate">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                    <label htmlFor={inputId} className="text-xs font-mono text-prism-muted break-all sm:w-32 sm:shrink-0 sm:truncate">
                       {input.name}: {input.type}
+                      {!isOptionalType(input.type) && <span aria-hidden="true"> *</span>}
                     </label>
                     <input
                       id={inputId}
                       value={values[input.name] ?? ""}
-                      onChange={(e) => handleArgChange(input.name, e.target.value, input.type)}
-                      className="flex-1 bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+                      onChange={(e) => handleArgChange(input.name, e.target.value)}
+                      required={!isOptionalType(input.type)}
+                      aria-invalid={!!error}
+                      aria-describedby={error ? `${inputId}-error` : undefined}
+                      className={`min-w-0 sm:flex-1 bg-prism-bg border rounded-lg px-3 py-2 text-xs font-mono outline-none ${
+                        error ? "border-prism-red" : "border-prism-border focus:border-prism-accent"
+                      }`}
                       placeholder={placeholderFor(input.type, types)}
                     />
                   </div>
-                  {error && <p className="text-xs text-prism-red ml-32 pl-2">{error}</p>}
+                  {error && (
+                    <p id={`${inputId}-error`} role="alert" className="text-xs text-prism-red break-words sm:ml-32 sm:pl-2">
+                      {error}
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -126,7 +127,7 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
 
         <button
           type="submit"
-          disabled={pending || !fn || hasJsonErrors}
+          disabled={pending || !fn}
           className="bg-prism-accent text-white px-4 py-2 rounded-lg text-xs font-medium hover:opacity-90 transition disabled:opacity-50"
         >
           {pending ? "Simulating…" : "Simulate call"}

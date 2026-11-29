@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import SearchBar from "@/components/SearchBar";
 import EventLog from "@/components/EventLog";
+import ContractCard from "@/components/ContractCard";
 import { resolveSearchRoute } from "@/lib/search";
-import { searchEvents } from "@/lib/soroban";
+import { searchEvents, getContractTtls } from "@/lib/soroban";
 import { isIndexerConfigured } from "@/lib/indexed-db";
 
 interface Props { searchParams: { q?: string } }
@@ -17,11 +18,23 @@ export default async function SearchPage({ searchParams }: Props) {
   }
 
   const events = query ? await searchEvents(query) : [];
+  const contractIds = Array.from(new Set(events.map((e) => e.contractId)));
+  const ttls = await getContractTtls(contractIds);
 
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">Search</h1>
       <SearchBar initialValue={query} />
+      {contractIds.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold mb-3">Matching contracts</h2>
+          <div className="space-y-2">
+            {contractIds.map((id) => (
+              <ContractCard key={id} contractId={id} ttl={ttls[id]} />
+            ))}
+          </div>
+        </section>
+      )}
       {query && events.length > 0 && (
         <section className="mt-8">
           <h2 className="text-lg font-semibold mb-3">Matching events</h2>

@@ -27,17 +27,17 @@ export default function ContractStorageView({ contractId, instanceStorage, fullS
             <table className="w-full text-sm">
               <thead className="bg-prism-surface border-b border-prism-border">
                 <tr>
-                  <th className="text-left px-4 py-3 text-prism-muted font-medium">Durability</th>
-                  <th className="text-left px-4 py-3 text-prism-muted font-medium">Key</th>
-                  <th className="text-left px-4 py-3 text-prism-muted font-medium">Value</th>
+                  <th className="text-left px-2 sm:px-4 py-3 text-prism-muted font-medium">Durability</th>
+                  <th className="text-left px-2 sm:px-4 py-3 text-prism-muted font-medium">Key</th>
+                  <th className="text-left px-2 sm:px-4 py-3 text-prism-muted font-medium">Value</th>
                 </tr>
               </thead>
               <tbody>
                 {fullStorage!.map((e, i) => (
                   <tr key={i} className="border-b border-prism-border last:border-0">
-                    <td className="px-4 py-3 font-mono text-xs text-prism-accent">{e.durability}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{e.key}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-prism-muted"><ExpandableValue value={e.value} /></td>
+                    <td className="px-2 sm:px-4 py-3 align-top font-mono text-xs text-prism-accent whitespace-nowrap">{e.durability}</td>
+                    <td className="px-2 sm:px-4 py-3 align-top font-mono text-xs break-all">{e.key}</td>
+                    <td className="w-1/2 px-2 sm:px-4 py-3 align-top font-mono text-xs text-prism-muted"><ExpandableValue value={e.value} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -51,15 +51,15 @@ export default function ContractStorageView({ contractId, instanceStorage, fullS
           <table className="w-full text-sm">
             <thead className="bg-prism-surface border-b border-prism-border">
               <tr>
-                <th className="text-left px-4 py-3 text-prism-muted font-medium">Key</th>
-                <th className="text-left px-4 py-3 text-prism-muted font-medium">Value</th>
+                <th className="text-left px-2 sm:px-4 py-3 text-prism-muted font-medium">Key</th>
+                <th className="text-left px-2 sm:px-4 py-3 text-prism-muted font-medium">Value</th>
               </tr>
             </thead>
             <tbody>
               {instanceStorage.map((e, i) => (
                 <tr key={i} className="border-b border-prism-border last:border-0">
-                  <td className="px-4 py-3 font-mono text-xs">{e.key}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-prism-muted"><ExpandableValue value={e.value} /></td>
+                  <td className="px-2 sm:px-4 py-3 align-top font-mono text-xs break-all">{e.key}</td>
+                  <td className="w-1/2 px-2 sm:px-4 py-3 align-top font-mono text-xs text-prism-muted"><ExpandableValue value={e.value} /></td>
                 </tr>
               ))}
             </tbody>
@@ -117,7 +117,7 @@ export default function ContractStorageView({ contractId, instanceStorage, fullS
             name="key"
             placeholder="key"
             aria-label="Storage key"
-            className="flex-1 min-w-[160px] bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+            className="flex-1 min-w-0 basis-40 bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-prism-accent"
           />
           <button
             type="submit"
@@ -133,7 +133,7 @@ export default function ContractStorageView({ contractId, instanceStorage, fullS
               <p className="text-prism-red">{result.error}</p>
             ) : (
               <div className="rounded-lg border border-prism-border p-3 space-y-1">
-                <p>
+                <p className="break-all">
                   <span className="text-prism-muted">Key:</span> {result.key}
                 </p>
                 <p className="break-all">

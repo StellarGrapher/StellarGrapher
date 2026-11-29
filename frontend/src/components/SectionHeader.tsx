@@ -10,7 +10,7 @@ interface Props {
 export default function SectionHeader({ title, count, cap, live = false }: Props) {
   const capped = cap !== undefined && count >= cap;
   return (
-    <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
+    <h2 className="text-lg font-semibold mb-3 flex flex-wrap items-center gap-2">
       {title}
       <span className="text-sm font-normal text-prism-muted">
         ({capped ? `${count} shown, capped` : count})

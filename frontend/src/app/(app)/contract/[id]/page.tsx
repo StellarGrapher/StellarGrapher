@@ -12,6 +12,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import BookmarkButton from "@/components/BookmarkButton";
 import PrintButton from "@/components/PrintButton";
 import RecordView from "@/components/RecordView";
+import WasmSizeBreakdown from "@/components/WasmSizeBreakdown";
 import { config } from "@/lib/config";
 import { EVENT_PAGE_SIZE, INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 
@@ -86,14 +87,14 @@ function TtlBadge({ ttl }: { ttl: number | null | undefined }) {
   if (ttl == null) return null;
   if (ttl < 100) {
     return (
-      <span className="shrink-0 rounded bg-red-600 px-2 py-1 text-xs font-semibold text-white">
+      <span className="rounded bg-red-600 px-2 py-1 text-xs font-semibold text-white">
         Critical: expires in {ttl.toLocaleString()} ledgers
       </span>
     );
   }
   if (ttl < 1000) {
     return (
-      <span className="shrink-0 rounded bg-orange-500 px-2 py-1 text-xs font-semibold text-white">
+      <span className="rounded bg-orange-500 px-2 py-1 text-xs font-semibold text-white">
         Warning: expires in {ttl.toLocaleString()} ledgers
       </span>
     );
@@ -125,7 +126,7 @@ export default async function ContractPage({ params }: Props) {
         />
         <h1 className="text-2xl font-bold mb-1">Contract</h1>
         <div className="flex items-start gap-2 mb-8">
-          <p className="text-prism-muted font-mono text-sm break-all">{contractId}</p>
+          <p className="min-w-0 text-prism-muted font-mono text-sm break-all">{contractId}</p>
           <CopyButton value={contractId} what="contract ID" />
         </div>
         <RpcErrorCard rpcUrl={rpcUrl} kind={isRpcUnreachableError(rpcError) ? "unreachable" : "not-found"} />
@@ -160,7 +161,7 @@ export default async function ContractPage({ params }: Props) {
       {info && <RecordView type="contract" id={contractId} />}
       <h1 className="text-2xl font-bold mb-1">Contract</h1>
       <div className="flex flex-wrap items-start gap-2 mb-8">
-        <p className="text-prism-muted font-mono text-sm break-all">{contractId}</p>
+        <p className="min-w-0 text-prism-muted font-mono text-sm break-all">{contractId}</p>
         <CopyButton value={contractId} what="contract ID" />
         <BookmarkButton contractId={contractId} />
         <PrintButton network={config.network} />
@@ -193,11 +194,18 @@ export default async function ContractPage({ params }: Props) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-8">
+      <div className="grid grid-cols-1 gap-8 [&>section]:min-w-0">
         <section>
           <h2 className="text-lg font-semibold mb-3">Overview</h2>
           <ContractOverview info={info} wasm={wasm} />
         </section>
+
+        {wasm && (
+          <section>
+            <h2 className="text-lg font-semibold mb-3">WASM size breakdown</h2>
+            <WasmSizeBreakdown size={wasm.size} sections={wasm.sections} />
+          </section>
+        )}
 
         {wasm && wasm.functions.length > 0 && (
           <section data-print-hide>

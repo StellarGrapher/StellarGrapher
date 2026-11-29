@@ -1,6 +1,12 @@
 import { getAccount, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
-import { balanceLabel, formatNumber } from "@/lib/format";
+import ContractCard from "@/components/ContractCard";
+import DetailRow from "@/components/DetailRow";
+import SectionHeader from "@/components/SectionHeader";
+import { balanceLabel, formatNumber, shortHash } from "@/lib/format";
+import { getIndexedAccountContracts } from "@/lib/indexed-db";
+import { getContractTtls } from "@/lib/soroban";
+import { ACCOUNT_CONTRACT_PAGE_SIZE } from "@/lib/contract-lists";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -42,6 +48,15 @@ export default async function AccountPage({ params }: Props) {
   }
 
 
+  // Deployed contracts come from the optional indexer; its failure shouldn't take the page down.
+  const contracts = await getIndexedAccountContracts(params.id, { limit: ACCOUNT_CONTRACT_PAGE_SIZE })
+    .then((page) => page.items)
+    .catch((err) => {
+      console.warn("[account] deployed contracts lookup failed", err);
+      return [];
+    });
+  const ttls = await getContractTtls(contracts.map((c) => c.contractId));
+
   const flagLabels = [
     account.flags.authRequired && "auth required",
     account.flags.authRevocable && "auth revocable",
@@ -68,6 +83,22 @@ export default async function AccountPage({ params }: Props) {
         />
         <DetailRow label="Flags" value={flagLabels.length > 0 ? flagLabels.join(", ") : "none"} />
       </div>
+
+      {contracts.length > 0 && (
+        <section className="mb-8">
+          <SectionHeader title="Deployed Contracts" count={contracts.length} cap={ACCOUNT_CONTRACT_PAGE_SIZE} />
+          <div className="space-y-2">
+            {contracts.map((c) => (
+              <ContractCard
+                key={c.contractId}
+                contractId={c.contractId}
+                ttl={ttls[c.contractId]}
+                detail={`Deployed at ledger #${formatNumber(c.deploymentLedger)}`}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       <h2 className="text-lg font-semibold mb-3">Balances</h2>
       <div className="rounded-xl border border-prism-border overflow-hidden">

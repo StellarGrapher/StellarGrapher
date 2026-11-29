@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import CopyButton from '@/components/CopyButton';
 import RecentlyViewed from '@/components/RecentlyViewed';
+import TtlStatusBadge from '@/components/TtlStatusBadge';
+import { useContractTtls } from '@/hooks/useContractTtls';
 
 interface ContractEntry {
   id: string;
@@ -79,6 +81,8 @@ export default function ExplorerPage() {
     [contracts, query],
   );
 
+  const ttls = useContractTtls(contracts.map((c) => c.id));
+
   const filteredTransactions = useMemo(
     () =>
       transactions.filter((t) =>
@@ -138,7 +142,8 @@ export default function ExplorerPage() {
                     {filteredContracts.map((c) => (
                       <tr key={c.id}>
                         <td className="px-4 py-3 text-sm">
-                          {c.name ?? 'Unnamed contract'}
+                          {c.name ?? 'Unnamed contract'}{' '}
+                          <TtlStatusBadge ttl={ttls[c.id]} />
                         </td>
                         <td className="px-4 py-3 text-right">
                           <Identifier value={c.id} label="contract ID" />

@@ -92,8 +92,8 @@ export default function LiveEventLog({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <div className={stickyHeader ? "sticky top-0 z-10 bg-prism-bg" : undefined}>
+      <div className="flex flex-wrap items-start justify-between gap-x-3">
+        <div className={stickyHeader ? "min-w-0 sticky top-0 z-10 bg-prism-bg" : "min-w-0"}>
           <SectionHeader
             title={title}
             count={events.length}

@@ -102,19 +102,19 @@ export default function EventLog({ events, specs = [], error = null }: Props) {
               labelled.length > 0 && (
                 <dl className="mb-1 space-y-0.5">
                   {labelled.map((field) => (
-                    <div key={field.name} className="flex gap-2 text-xs">
-                      <dt className="text-prism-muted shrink-0">
+                    <div key={field.name} className="flex flex-wrap sm:flex-nowrap gap-x-2 text-xs">
+                      <dt className="text-prism-muted break-all sm:shrink-0">
                         {field.name}
                         <span className="opacity-60"> ({field.type})</span>
                       </dt>
-                      <dd className="font-mono text-prism-strong break-all">{field.value}</dd>
+                      <dd className="min-w-0 font-mono text-prism-strong break-all">{field.value}</dd>
                     </div>
                   ))}
                 </dl>
               )
             ) : (
               e.topic.length > 0 && (
-                <p className="text-xs text-prism-muted mb-1">
+                <p className="text-xs text-prism-muted mb-1 break-all">
                   Topic: <span className="font-mono text-prism-strong">{e.topic.join(", ")}</span>
                 </p>
               )
@@ -127,21 +127,21 @@ export default function EventLog({ events, specs = [], error = null }: Props) {
                   { name: "salt", value: e.salt },
                   { name: "wasm hash", value: e.wasmHash },
                 ].map((field) => (
-                  <div key={field.name} className="flex gap-2 text-xs">
-                    <dt className="text-prism-muted shrink-0">{field.name}</dt>
-                    <dd className="font-mono text-prism-strong break-all">{field.value ?? "—"}</dd>
+                  <div key={field.name} className="flex flex-wrap sm:flex-nowrap gap-x-2 text-xs">
+                    <dt className="text-prism-muted break-all sm:shrink-0">{field.name}</dt>
+                    <dd className="min-w-0 font-mono text-prism-strong break-all">{field.value ?? "—"}</dd>
                   </div>
                 ))}
               </dl>
             ) : data ? (
               <dl className="space-y-0.5">
                 {data.map((field) => (
-                  <div key={field.name} className="flex gap-2 text-xs">
-                    <dt className="text-prism-muted shrink-0">
+                  <div key={field.name} className="flex flex-wrap sm:flex-nowrap gap-x-2 text-xs">
+                    <dt className="text-prism-muted break-all sm:shrink-0">
                       {field.name}
                       <span className="opacity-60"> ({field.type})</span>
                     </dt>
-                    <dd className="font-mono text-prism-strong break-all">{field.value}</dd>
+                    <dd className="min-w-0 font-mono text-prism-strong break-all">{field.value}</dd>
                   </div>
                 ))}
               </dl>

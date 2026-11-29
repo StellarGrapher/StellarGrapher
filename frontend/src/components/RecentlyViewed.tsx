@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { shortHash, timeAgo } from "@/lib/format";
+import TtlStatusBadge from "@/components/TtlStatusBadge";
+import { useContractTtls } from "@/hooks/useContractTtls";
 import {
   clearRecentlyViewed,
   readRecentlyViewed,
@@ -24,6 +26,8 @@ export default function RecentlyViewed() {
   useEffect(() => {
     setEntries(readRecentlyViewed());
   }, []);
+
+  const ttls = useContractTtls(entries.filter((e) => e.type === "contract").map((e) => e.id));
 
   if (entries.length === 0) return null;
 
@@ -69,6 +73,7 @@ export default function RecentlyViewed() {
                 <span className="min-w-0 flex-1 truncate font-mono" title={entry.id}>
                   {entry.type === "ledger" ? `#${entry.id}` : shortHash(entry.id)}
                 </span>
+                {entry.type === "contract" && <TtlStatusBadge ttl={ttls[entry.id]} />}
                 <span className="shrink-0 text-xs text-prism-muted">
                   {timeAgo(new Date(entry.viewedAt).toISOString())}
                 </span>

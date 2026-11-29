@@ -23,8 +23,8 @@ export default function ExpandableValue({ value, previewLength = 96 }: Props) {
   const shown = isLong && !expanded ? `${value.slice(0, previewLength)}...` : value;
 
   return (
-    <div className="flex items-start gap-2">
-      <span className="min-w-0 break-all print:hidden">{shown}</span>
+    <div className="flex flex-wrap sm:flex-nowrap items-start gap-2">
+      <span className="min-w-0 basis-full sm:basis-auto break-all print:hidden">{shown}</span>
       <span className="hidden min-w-0 break-all print:inline">{value}</span>
       {isLong && (
         <button

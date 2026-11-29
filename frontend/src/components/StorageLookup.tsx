@@ -84,7 +84,7 @@ export default function StorageLookup({ contractId }: Props) {
             <option value="persistent">Persistent</option>
             <option value="temporary">Temporary</option>
           </select>
-          <div className="flex-1 min-w-[160px]">
+          <div className="flex-1 min-w-0 basis-40">
             <input
               value={key}
               onChange={(e) => handleKeyChange(e.target.value)}
@@ -108,7 +108,7 @@ export default function StorageLookup({ contractId }: Props) {
             <p className="text-prism-red">{result.error}</p>
           ) : (
             <div className="rounded-lg border border-prism-border p-3 space-y-1">
-              <p>
+              <p className="break-all">
                 <span className="text-prism-muted">Key:</span> {result.key}
               </p>
               <p className="break-all">

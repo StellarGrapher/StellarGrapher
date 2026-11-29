@@ -49,7 +49,7 @@ export default function InvocationHistory({ items, derivedFromEvents }: Props) {
               >
                 {item.successful ? "ok" : "fail"}
               </span>
-              <span className="font-mono text-prism-accent truncate">{item.functionName ?? "(unknown fn)"}</span>
+              <span className="min-w-0 font-mono text-prism-accent truncate">{item.functionName ?? "(unknown fn)"}</span>
               <span className="text-prism-muted font-mono text-xs truncate hidden sm:inline">
                 {shortHash(item.txHash)}
               </span>

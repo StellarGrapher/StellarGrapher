@@ -55,11 +55,11 @@ export default function LiveInvocationHistory({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <div className={stickyHeader ? "sticky top-0 z-10 bg-prism-bg" : undefined}>
+      <div className="flex flex-wrap items-start justify-between gap-x-3">
+        <div className={stickyHeader ? "min-w-0 sticky top-0 z-10 bg-prism-bg" : "min-w-0"}>
           <SectionHeader title={title} count={items.length} cap={INVOCATION_PAGE_SIZE} live />
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 mb-3">
           {children}
           {exportCsv && (
             <a
