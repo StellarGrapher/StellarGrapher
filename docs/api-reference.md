@@ -109,6 +109,8 @@ and `cursor`.
 }
 ```
 
+Without an indexer it answers `503` with `{ "error": "indexer required" }`, which
+does not use the [structured error shape](#errors).
 It requires the indexer and answers `503` without one, or `404` with
 `ACCOUNT_NOT_FOUND` for an unknown account.
 

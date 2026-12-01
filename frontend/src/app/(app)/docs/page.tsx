@@ -41,6 +41,7 @@ const endpoints: Endpoint[] = [
     method: "GET",
     path: "/api/contract/:id/events",
     description: "Events emitted by the contract.",
+    params: "limit (default 50, max 100), cursor, ledgerFrom/ledgerTo or startTime/endTime (ISO 8601)",
     params: "limit (default 25, max 100), cursor, ledgerFrom/ledgerTo or startTime/endTime (ISO 8601)",
     example: "/api/contract/CDPUJYCTPGPEGS6MBXYLEWTYSGCPVKUHCURLF2ORT3RAVL5TF5JKIAI5/events?limit=10",
     notes:

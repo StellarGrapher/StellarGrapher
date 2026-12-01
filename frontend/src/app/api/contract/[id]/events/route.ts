@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getContractEventsPage } from "@/lib/soroban";
 import { parsePageRequest } from "@/lib/history-cursor";
 import { parseHistoryRange } from "@/lib/history-range";
+import { EVENT_PAGE_SIZE } from "@/lib/contract-lists";
 import { EVENT_API_DEFAULT_LIMIT, EVENT_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";

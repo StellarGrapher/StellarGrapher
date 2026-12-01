@@ -6,6 +6,7 @@ import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,17 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (info.executable !== "wasm") {
     return apiError(400, "NOT_A_WASM_CONTRACT", "This contract has no WASM — it's a Stellar Asset Contract");
   }
+  // An upgrade rewrites the instance entry, so its ledger versions the WASM.
+  const seq = info.lastModifiedLedgerSeq;
+  const etag = seq === undefined ? null : ledgerEtag("wasm", seq);
+  const unchanged = etag && notModified(req, etag);
+  if (unchanged) return unchanged;
+
+  const wasm = await getContractWasmInfo(params.id);
+  if (!wasm) {
+    return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
+  }
+  return NextResponse.json(wasm, { headers: etag ? cacheHeaders(etag) : undefined });
 
   const uploadLedger = info.wasmHash ? await getWasmUploadLedger(info.wasmHash) : null;
   const etag = uploadLedger === null ? null : wasmEtag(uploadLedger, info.wasmHash!);
