@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { buildFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
 import { formatNumber } from "@/lib/format";
 import type { RecentFees } from "@/lib/horizon";
@@ -21,7 +21,7 @@ function compact(n: number): string {
 }
 
 /** Distribution of the fees charged to recent transactions, refreshed with each ledger. */
-export default function FeeHistogram() {
+function FeeHistogram() {
   const [data, setData] = useState<RecentFees | null>(null);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState<number | null>(null);
@@ -113,3 +113,7 @@ export default function FeeHistogram() {
     </figure>
   );
 }
+
+// No props: memo stops AutoRefresh's router.refresh() on the stats page from re-rendering
+// this chart. It already polls on its own timer.
+export default memo(FeeHistogram);
