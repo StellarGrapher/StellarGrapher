@@ -5,6 +5,7 @@ import "../print.css";
 import Navbar from "@/components/Navbar";
 import ConfigWarning from "@/components/ConfigWarning";
 import Footer from "@/components/Footer";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import KeyboardShortcutsProvider from "@/components/KeyboardShortcutsProvider";
 
 export const metadata: Metadata = {
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <ServiceWorkerRegister />
         <ConfigWarning />
         <Navbar />
         <KeyboardShortcutsProvider />
