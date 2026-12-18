@@ -1,14 +1,14 @@
 # StellarGrapher: issues and pull requests
 
 Repo: https://github.com/product-labo/StellarGrapher (local clone: `drip/StellarGrapher`).
-PRs are opened from the fork `soyaya/StellarGrapher`, because the account has read-only access upstream.
+All four fixes are on one branch, `perf-devops/issues-131-134`, in one pull request.
 
 | Issue | Title | PR | Branch |
 |---|---|---|---|
-| #131 | Add service worker for offline caching of static assets | [#3](https://github.com/product-labo/StellarGrapher/pull/3) | `perf/service-worker-offline` |
-| #132 | Profile and optimise ledger stats polling loop | [#4](https://github.com/product-labo/StellarGrapher/pull/4) | `perf/ledger-stats-rerenders` |
-| #133 | Add multi-stage Docker build to reduce image size | [#1](https://github.com/product-labo/StellarGrapher/pull/1) | `devops/indexer-multistage-docker` |
-| #134 | Publish Docker images to GHCR | [#2](https://github.com/product-labo/StellarGrapher/pull/2) | `ci/publish-ghcr-docker` |
+| #131 | Add service worker for offline caching of static assets | [#11](https://github.com/product-labo/StellarGrapher/pull/11) | `perf-devops/issues-131-134` |
+| #132 | Profile and optimise ledger stats polling loop | [#11](https://github.com/product-labo/StellarGrapher/pull/11) | `perf-devops/issues-131-134` |
+| #133 | Add multi-stage Docker build to reduce image size | [#11](https://github.com/product-labo/StellarGrapher/pull/11) | `perf-devops/issues-131-134` |
+| #134 | Publish Docker images to GHCR | [#11](https://github.com/product-labo/StellarGrapher/pull/11) | `perf-devops/issues-131-134` |
 
 ## #131: service worker (PR #3)
 Added `frontend/public/sw.js` (cache-first for `/_next/static` and images, network-first for `/api`), `frontend/public/offline.html` as the navigation fallback, and `ServiceWorkerRegister`, mounted in the `(app)` layout and active in production only. `next-pwa` was not used because it does not support the App Router.
