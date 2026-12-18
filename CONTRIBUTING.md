@@ -465,3 +465,37 @@ Before deploying Prism to production, verify:
 - [ ] Configure automatic security updates
 - [ ] Document incident response procedures
 
+
+
+## Production Deployment Checklist
+
+Before deploying Prism to production, verify:
+
+### Security
+- [ ] Change `POSTGRES_PASSWORD` from default value
+- [ ] Configure trusted reverse proxy (nginx/Caddy)
+- [ ] Enable HTTPS with valid SSL certificate
+- [ ] Enable HSTS headers (Strict-Transport-Security)
+- [ ] Review and restrict CORS settings
+- [ ] Set strong session secrets
+
+### Infrastructure
+- [ ] Configure reverse proxy with rate limiting
+- [ ] Verify rate limiting works end-to-end
+- [ ] Set up monitoring on `/api/health` endpoint
+- [ ] Configure alerting for service downtime
+- [ ] Set up log aggregation
+- [ ] Configure automated backups for PostgreSQL
+
+### Performance
+- [ ] Enable response caching where appropriate
+- [ ] Configure CDN for static assets
+- [ ] Verify indexer is running and syncing
+- [ ] Monitor database query performance
+
+### Maintenance
+- [ ] Document rollback procedures
+- [ ] Set up staging environment
+- [ ] Configure automatic security updates
+- [ ] Document incident response procedures
+
