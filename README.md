@@ -30,6 +30,7 @@ When a developer deploys a Soroban contract, they need to inspect its storage st
 
 ### Ledger & Network
 - Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection)
+- **Refresh** button on the live panels (contract invocations and events, network stats) for an update without waiting for the next poll
 - Network statistics (TPS, ledger close time, active contracts)
 - Search by transaction hash, contract ID, account address, or ledger sequence
 
@@ -92,6 +93,8 @@ docker compose up
 This runs Postgres, the indexer (`indexer/`), and the frontend together — see [Architecture](#architecture) above for what running the indexer actually buys you.
 
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
+
+After deploying a public instance, work through the [deployment smoke checklist](./docs/deployment-smoke-checklist.md).
 
 ### Content-Security-Policy
 
@@ -255,6 +258,7 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | [docs/onboarding.md](./docs/onboarding.md) | First pull request walkthrough (frontend, indexer, contracts). |
 | [docs/api-reference.md](./docs/api-reference.md) | The JSON API and its rate-limiting/back-off model. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
+| [docs/deployment-smoke-checklist.md](./docs/deployment-smoke-checklist.md) | Checks to run after deploying a public instance. |
 | [ENVIRONMENT.md](./ENVIRONMENT.md) | Every environment variable, with defaults. |
 | [GLOSSARY.md](./GLOSSARY.md) | Soroban and Stellar terms in plain language. |
 | [adr/](./adr/README.md) | Architecture decision records. |

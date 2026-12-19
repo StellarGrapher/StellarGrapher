@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import EventLog from "./EventLog";
 import SectionHeader from "./SectionHeader";
 import EmptyState from "./EmptyState";
+import RefreshButton from "./RefreshButton";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { filterEventsByTopic } from "@/lib/event-filter";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { apiErrorMessage } from "@/lib/api-error-message";
@@ -72,24 +74,22 @@ export default function LiveEventLog({
   const filtering = topicQuery.trim() !== "";
   const visibleEvents = filterEventsByTopic(events, topicQuery, anyTopic);
 
-  useEffect(() => {
-    const id = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
-          return;
-        }
-        setEvents(data.events);
-        setNextCursor(data.nextCursor ?? null);
-        setError(null);
-      } catch {
-        setError("The events API could not be reached.");
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
+        return;
       }
-    }, intervalMs);
-    return () => clearInterval(id);
-  }, [contractId, intervalMs, limit]);
+      setEvents(data.events);
+      setNextCursor(data.nextCursor ?? null);
+      setError(null);
+    } catch {
+      setError("The events API could not be reached.");
+    }
+  }, [contractId, limit]);
+  const { refresh, refreshing } = useLiveRefresh(load, intervalMs);
 
   return (
     <>
@@ -102,14 +102,17 @@ export default function LiveEventLog({
             live
           />
         </div>
-        {exportCsv && (
-          <a
-            href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
-            className="text-sm text-prism-accent hover:underline print:hidden"
-          >
-            Export CSV
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <RefreshButton what="events" refreshing={refreshing} onRefresh={refresh} />
+          {exportCsv && (
+            <a
+              href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
+              className="text-sm text-prism-accent hover:underline print:hidden"
+            >
+              Export CSV
+            </a>
+          )}
+        </div>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
         <input

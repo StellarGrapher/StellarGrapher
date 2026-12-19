@@ -12,7 +12,7 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 
 | Method | Path                                   | Description                                                        |
 | ------ | -------------------------------------- | ------------------------------------------------------------------ |
-| `GET`  | `/api/health`                          | Status of the RPC, Horizon and Postgres components.                |
+| `GET`  | `/api/health`                          | Configured network, and status of the RPC, Horizon and Postgres.   |
 | `GET`  | `/api/ledger/[seq]`                    | A single ledger by sequence number.                                |
 | `GET`  | `/api/tx/[hash]`                       | A single transaction by hash.                                      |
 | `GET`  | `/api/tx/[hash]/events`                | Contract events one transaction emitted.                           |
@@ -142,8 +142,11 @@ Postgres database. It answers `200` when `status` is `ok` and `503` when it is
 `degraded`, with the same body either way:
 
 ```json
-{ "status": "ok", "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" } }
+{ "status": "ok", "network": "testnet", "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" } }
 ```
+
+`network` is the network the deployment is configured for (`testnet`, `mainnet`
+or `futurenet`, from `NEXT_PUBLIC_NETWORK`). It isn't read from the endpoints.
 
 A component is `ok`, `down` (failed or took over 3 seconds) or, for `db` without
 a `DATABASE_URL`, `not_configured`, which doesn't degrade the status. Results are
@@ -308,7 +311,7 @@ Match on `code`; the wording of `message` may change.
 | `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer.                              |
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer (`503` from account contracts). |
-| `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |
+| `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached or timed out.         |
 | `UPSTREAM_ERROR`          | 502    | Horizon or the RPC node failed to answer the request.          |
 
 ## Compression

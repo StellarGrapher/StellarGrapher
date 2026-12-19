@@ -20,6 +20,10 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- `SOROBAN_RPC_TIMEOUT_MS` sets how long a Soroban RPC request may take in the frontend and the indexer (#196)
+- Refresh buttons on the invocation, event, and network stats panels (#199)
+- `/api/health` reports the configured `network` (#200)
+- Deployment smoke checklist for public instances, with a script for its API checks (#203)
 - `/api/health` reports RPC, Horizon and Postgres status for load balancers and monitoring (#57)
 - Simulation results include a `feeBreakdown` and the `resources` used (#59)
 - `/api/contract/[id]/wasm` is cacheable for an hour and supports `ETag` revalidation (#60)
@@ -52,6 +56,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 - RPC event lookup failures reported separately from empty results (PR #184)
 
 ### Fixed
+- Soroban RPC requests time out after 10 seconds by default; the limit set before was ignored by the SDK, so a hung node could stall a request or the indexer (#196)
 - API security: validate `contractId` and `txHash` route parameters with strict StrKey/hex regexes before RPC or database queries (#121)
 - The navbar highlights the active route (#38); copy buttons, the explorer page, and the empty storage view no longer reference missing names
 - Account, storage, and explorer views: missing or mismatched imports, a broken copy button label, and a duplicated storage lookup form

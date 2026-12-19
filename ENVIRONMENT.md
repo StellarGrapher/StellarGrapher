@@ -18,6 +18,7 @@ The frontend runs standalone against public endpoints with only
 | `NEXT_PUBLIC_NETWORK`       | no       | `testnet`                                 | Stellar network: `testnet`, `mainnet`, or `futurenet`. Selects the default Horizon/RPC endpoints. |
 | `NEXT_PUBLIC_HORIZON_URL`   | no       | per-network public Horizon URL            | Horizon REST endpoint. Override to use your own node. |
 | `NEXT_PUBLIC_SOROBAN_RPC_URL` | no     | per-network public Soroban RPC URL        | Soroban RPC endpoint for contract data. Override to use your own node. |
+| `SOROBAN_RPC_TIMEOUT_MS`    | no       | `10000`                                   | Milliseconds before one Soroban RPC request fails. Must be a positive integer; anything else uses the default. |
 | `NEXT_PUBLIC_SITE_URL`      | no       | `http://localhost:3000`                   | Public site URL, used to build absolute OG/social image URLs. |
 | `DATABASE_URL`              | no       | *(unset)*                                 | Postgres connection string. When set, the frontend serves indexer-backed data (full storage enumeration, unbounded history). When unset, it runs standalone against RPC. |
 | `DATABASE_POOL_MAX`         | no       | `10`                                      | Maximum Postgres pool connections. |
@@ -39,6 +40,7 @@ DATABASE_URL=postgresql://prism:prism@localhost:5432/prism
 | ----------------------- | -------- | ------------------------------------ | ----------- |
 | `DATABASE_URL`          | **yes**  | *(none)*                             | Postgres connection string. No silent fallback. |
 | `SOROBAN_RPC_URL`       | no       | `https://soroban-testnet.stellar.org`| Soroban RPC endpoint to poll. |
+| `SOROBAN_RPC_TIMEOUT_MS` | no      | `10000`                              | Milliseconds before one RPC request fails. A timeout counts as a failed poll. Must be a positive integer. |
 | `POLL_INTERVAL_MS`      | no       | `5000`                               | Milliseconds between poll cycles. Must be a positive integer. |
 | `HEALTH_PORT`           | no       | `8080`                               | Port for the `GET /healthz` and `GET /metrics` endpoints. |
 | `HEALTH_MAX_LEDGER_LAG` | no       | `60`                                 | `/healthz` returns `503` when the cursor trails the network by more than this many ledgers. |
@@ -62,6 +64,7 @@ Compose reads these from the root `.env` (copy `.env.example` to `.env`).
 | `NEXT_PUBLIC_NETWORK` | no       | `testnet` | Passed through to the frontend. |
 | `NEXT_PUBLIC_HORIZON_URL` | no   | testnet Horizon URL | Passed through to the frontend. |
 | `NEXT_PUBLIC_SOROBAN_RPC_URL` | no | testnet Soroban RPC URL | Passed through to the frontend **and** used as the indexer's `SOROBAN_RPC_URL`. |
+| `SOROBAN_RPC_TIMEOUT_MS` | no    | `10000` | Passed through to the frontend and the indexer. |
 | `NEXT_PUBLIC_SITE_URL`| no       | `http://localhost:3000` | Passed through to the frontend. |
 | `DATABASE_URL`        | no       | `postgresql://prism:prism@postgres:5432/prism` | Overrides the frontend's database connection. |
 | `DATABASE_POOL_MAX`   | no       | `10`    | Passed through to the frontend. |

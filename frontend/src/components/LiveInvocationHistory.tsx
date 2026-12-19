@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import InvocationHistory from "./InvocationHistory";
+import RefreshButton from "./RefreshButton";
 import SectionHeader from "./SectionHeader";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 import type { InvocationHistoryItem } from "@/types";
 
@@ -38,20 +40,22 @@ export default function LiveInvocationHistory({
   const [items, setItems] = useState(initialItems);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
 
-  useEffect(() => {
-    const id = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/contract/${contractId}/invocations`);
-        if (!res.ok) return;
-        const data = await res.json();
-        setItems(data.invocations);
-        setNextCursor(data.nextCursor ?? null);
-      } catch {
-        // keep showing the last good data
-      }
-    }, intervalMs);
-    return () => clearInterval(id);
-  }, [contractId, intervalMs]);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/contract/${contractId}/invocations`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setItems(data.invocations);
+      setNextCursor(data.nextCursor ?? null);
+      setFailed(false);
+    } catch {
+      // The last good data stays on screen.
+      setFailed(true);
+    }
+  }, [contractId]);
+  const { refresh, refreshing } = useLiveRefresh(load, intervalMs);
 
   return (
     <>
@@ -61,6 +65,7 @@ export default function LiveInvocationHistory({
         </div>
         <div className="flex flex-wrap items-center gap-3 mb-3">
           {children}
+          <RefreshButton what="invocations" refreshing={refreshing} onRefresh={refresh} />
           {exportCsv && (
             <a
               href={`/api/contract/${encodeURIComponent(contractId)}/invocations?format=csv`}
@@ -71,6 +76,11 @@ export default function LiveInvocationHistory({
           )}
         </div>
       </div>
+      {failed && (
+        <p role="status" className="mb-3 text-xs text-prism-muted">
+          Refresh failed; showing earlier data.
+        </p>
+      )}
       <InvocationHistory items={items} derivedFromEvents={derivedFromEvents} />
     </>
   );
