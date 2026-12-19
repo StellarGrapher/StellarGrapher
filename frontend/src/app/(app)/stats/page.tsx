@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import AutoRefresh from "@/components/AutoRefresh";
 import FeeHistogram from "@/components/FeeHistogram";
 import LedgerStats from "@/components/LedgerStats";
+import RouteRefreshButton from "@/components/RouteRefreshButton";
 import { getLatestLedger } from "@/lib/horizon";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,10 @@ export default async function StatsPage() {
   return (
     <div className="space-y-8">
       <AutoRefresh />
-      <h1 className="text-2xl font-bold">Network Stats</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Network Stats</h1>
+        <RouteRefreshButton what="latest ledger" />
+      </div>
       {ledger ? (
         <LedgerStats ledger={ledger} />
       ) : (

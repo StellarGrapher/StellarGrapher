@@ -12,7 +12,7 @@ const endpoints: Endpoint[] = [
   {
     method: "GET",
     path: "/api/health",
-    description: "Status of the Soroban RPC, Horizon, and indexer database.",
+    description: "Status of the Soroban RPC, Horizon, and indexer database, and the configured network.",
     example: "/api/health",
     notes: "200 when ok, 503 when degraded. Not rate-limited.",
   },

@@ -16,6 +16,7 @@ import {
 } from "./xdr";
 import { config } from "./config";
 import { logger } from "./logger";
+import { createRpcServer } from "./rpc-server";
 import { parseWasmSections } from "./wasm-sections";
 import { getFeeRates, nonRefundableFee } from "./soroban-fees";
 import { MAX_TTL_IDS } from "./ttl";
@@ -34,11 +35,9 @@ import {
   type IndexedSearchEvent,
 } from "./indexed-db";
 
-const RPC_URL = config.sorobanRpcUrl;
-
 let _server: rpc.Server | undefined;
 function server(): rpc.Server {
-  if (!_server) _server = new rpc.Server(RPC_URL, { timeout: 10_000 });
+  if (!_server) _server = createRpcServer(config.sorobanRpcUrl, config.rpcTimeoutMs);
   return _server;
 }
 

@@ -113,7 +113,25 @@ const get = (op: Operation) => ({ get: operation(op) });
 const badId = "Invalid contract ID format";
 const csv = { "text/csv": { schema: string } };
 
+const healthOperation = operation({
+  operationId: "getHealth",
+  tag: "Meta",
+  summary: "Component status and the configured network",
+  description: "Not rate-limited. Results are reused for 5 seconds.",
+  ok: ref("HealthReport"),
+});
+
 const paths = {
+  "/api/health": {
+    get: {
+      ...healthOperation,
+      responses: {
+        200: healthOperation.responses[200],
+        500: healthOperation.responses[500],
+        503: jsonResponse("A component is down", ref("HealthReport")),
+      },
+    },
+  },
   "/api/ledger/{seq}": get({
     operationId: "getLedger",
     tag: "Ledgers",
@@ -371,7 +389,14 @@ const transactionProperties = {
   resultXdr: string,
 };
 
+const componentStatus = oneOfStrings("ok", "down", "not_configured");
+
 const schemas: Record<string, Schema> = {
+  HealthReport: object({
+    status: oneOfStrings("ok", "degraded"),
+    network: oneOfStrings("testnet", "mainnet", "futurenet"),
+    components: object({ rpc: componentStatus, horizon: componentStatus, db: componentStatus }),
+  }),
   Error: object({
     error: object(
       { code: string, message: string, details: { type: "object" } },
