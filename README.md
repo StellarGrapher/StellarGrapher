@@ -93,6 +93,8 @@ This runs Postgres, the indexer (`indexer/`), and the frontend together — see 
 
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
 
+For a public deployment against mainnet, in either mode, follow the [mainnet deployment runbook](./docs/mainnet-deployment.md). In production, both services [validate their environment](./ENVIRONMENT.md#startup-validation) before starting and exit if it is invalid.
+
 ### Content-Security-Policy
 
 `frontend/next.config.js` sets a `Content-Security-Policy` header on every response.
@@ -254,6 +256,7 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | --- | --- |
 | [docs/onboarding.md](./docs/onboarding.md) | First pull request walkthrough (frontend, indexer, contracts). |
 | [docs/api-reference.md](./docs/api-reference.md) | The JSON API and its rate-limiting/back-off model. |
+| [docs/mainnet-deployment.md](./docs/mainnet-deployment.md) | Runbook for deploying, monitoring and rolling back on mainnet. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
 | [ENVIRONMENT.md](./ENVIRONMENT.md) | Every environment variable, with defaults. |
 | [GLOSSARY.md](./GLOSSARY.md) | Soroban and Stellar terms in plain language. |

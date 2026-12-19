@@ -1,6 +1,7 @@
 import type { AccountRecord, LedgerRecord, TransactionRecord } from "@/types";
 import { config } from "./config";
 import { logger } from "./logger";
+import { timeUpstream } from "./upstream-timing";
 
 const BASE_URL = config.horizonUrl;
 
@@ -25,14 +26,24 @@ export function isNotFound(error: unknown): boolean {
   return error instanceof HorizonError && error.status === 404;
 }
 
+/** Horizon's ways of saying "no such record": malformed, missing, or pruned from history. */
+const NO_RECORD_STATUSES = [400, 404, 410];
+
+/** True when Horizon answered that there is no such record, as opposed to failing to answer. */
+export function isNoRecord(error: unknown): boolean {
+  return error instanceof HorizonError && NO_RECORD_STATUSES.includes(error.status);
+}
+
 const REVALIDATE_SHORT = 10;
 const REVALIDATE_FINALIZED = 300;
 
 async function get<T>(path: string, revalidate = REVALIDATE_SHORT): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    next: { revalidate },
-    signal: AbortSignal.timeout(10_000),
-  });
+  const res = await timeUpstream("horizon", path, () =>
+    fetch(`${BASE_URL}${path}`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(10_000),
+    })
+  );
   if (!res.ok) {
     const detail = await problemDetail(res);
     // A 404 is an ordinary answer ("no such record"), so it stays out of the log.
@@ -57,7 +68,9 @@ async function problemDetail(res: Response): Promise<string | undefined> {
 
 /** Throws unless Horizon answers its root endpoint. */
 export async function checkHorizonHealth(): Promise<void> {
-  const res = await fetch(`${BASE_URL}/`, { cache: "no-store", signal: AbortSignal.timeout(3_000) });
+  const res = await timeUpstream("horizon", "/", () =>
+    fetch(`${BASE_URL}/`, { cache: "no-store", signal: AbortSignal.timeout(3_000) })
+  );
   if (!res.ok) throw new HorizonError(res.status, "/");
 }
 

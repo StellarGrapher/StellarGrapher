@@ -120,7 +120,7 @@ const paths = {
     summary: "A single ledger",
     parameters: [ledgerSeq],
     ok: ref("Ledger"),
-    errors: { 400: "`INVALID_LEDGER_SEQUENCE`", 404: "`LEDGER_NOT_FOUND`" },
+    errors: { 400: "`INVALID_LEDGER_SEQUENCE`", 404: "`LEDGER_NOT_FOUND`", 502: "`UPSTREAM_ERROR`" },
   }),
   "/api/ledger/{seq}/contracts": get({
     operationId: "listLedgerContracts",
@@ -144,7 +144,11 @@ const paths = {
     summary: "A single transaction",
     parameters: [txHash],
     ok: ref("TransactionDetail"),
-    errors: { 400: "Invalid transaction hash format", 404: "`TRANSACTION_NOT_FOUND`" },
+    errors: {
+      400: "Invalid transaction hash format",
+      404: "`TRANSACTION_NOT_FOUND`",
+      502: "`UPSTREAM_ERROR`",
+    },
     legacy: [400],
   }),
   "/api/tx/{hash}/events": get({
@@ -207,7 +211,11 @@ const paths = {
     summary: "Contract metadata",
     parameters: [contractId],
     ok: ref("Contract"),
-    errors: { 400: badId, 404: "`CONTRACT_NOT_FOUND`", 502: "`RPC_UNREACHABLE`" },
+    errors: {
+      400: badId,
+      404: "`CONTRACT_NOT_FOUND`",
+      502: "`RPC_UNREACHABLE` or `UPSTREAM_ERROR`",
+    },
     legacy: [400],
   }),
   "/api/contract/{id}/abi": get({
@@ -230,7 +238,7 @@ const paths = {
     errors: {
       400: "`NOT_A_WASM_CONTRACT`, or invalid contract ID format",
       404: "`CONTRACT_NOT_FOUND`",
-      502: "`UPSTREAM_ERROR`",
+      502: "`RPC_UNREACHABLE` or `UPSTREAM_ERROR`",
     },
     legacy: [400],
   }),
@@ -274,6 +282,7 @@ const paths = {
     errors: {
       400: "`MISSING_PARAMETER`, `INVALID_PARAMETER`, `INVALID_STORAGE_KEY`, or invalid contract ID format",
       404: "`STORAGE_ENTRY_NOT_FOUND`",
+      502: "`RPC_UNREACHABLE` or `UPSTREAM_ERROR`",
     },
     legacy: [400],
   }),

@@ -12,6 +12,8 @@ Unreleased changes live on `main` until a tagged release is cut.
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** contract, ABI, storage, transaction and ledger APIs answer 502 when Horizon or the RPC node fails; 404 now only means the record doesn't exist (#204)
+- **Breaking:** in production the indexer no longer falls back to the testnet RPC endpoint, and the frontend refuses to start when its endpoints belong to another network (#201)
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 - **Breaking:** `/api/contract/[id]/wasm` returns the raw `application/wasm` bytecode; the former JSON moved to `?format=json` (#41)
 - **Breaking:** `/api/account/[id]/contracts` items are now `{ contractId, deployedAtLedger, deployedAt }`, and the route answers 503 without an indexer and 404 for an unknown account (#42)
@@ -20,6 +22,9 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- Production environment validation before the frontend and indexer start (#201)
+- Mainnet deployment runbook (#202)
+- Structured logs with the duration and outcome of every Horizon and Soroban RPC request (#207)
 - `/api/health` reports RPC, Horizon and Postgres status for load balancers and monitoring (#57)
 - Simulation results include a `feeBreakdown` and the `resources` used (#59)
 - `/api/contract/[id]/wasm` is cacheable for an hour and supports `ETag` revalidation (#60)

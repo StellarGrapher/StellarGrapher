@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/lib/soroban";
+import { getContractInfo, getContractWasmInfo } from "@/lib/soroban";
 import { getIndexedGaps } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
+import { rpcFailureResponse } from "@/lib/upstream-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
@@ -142,19 +143,15 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   try {
     [info, historyGaps] = await Promise.all([getContractInfo(params.id), getIndexedGaps()]);
   } catch (err) {
-    if (isRpcUnreachableError(err)) {
-      return withCors(
-        req,
-        apiError(502, "RPC_UNREACHABLE", "RPC unreachable", { details: errorDetails() })
-      );
-    }
+    const failure = rpcFailureResponse(err, { details: errorDetails() });
+    if (failure) return withCors(req, failure);
     throw err;
   }
 
   if (!info) {
     return withCors(
       req,
-      apiError(404, "CONTRACT_NOT_FOUND", "Contract not found or unreachable", { details: errorDetails() })
+      apiError(404, "CONTRACT_NOT_FOUND", "Contract not found", { details: errorDetails() })
     );
   }
   // TTL moves with every ledger and the indexer adds gaps and deployment info
