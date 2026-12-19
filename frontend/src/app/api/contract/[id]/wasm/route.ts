@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getContractInfo, getContractWasmInfo, getWasmUploadLedger } from "@/lib/soroban";
-import { getContractInfo, getContractWasm, getContractWasmInfo, getWasmUploadLedger, isRpcUnreachableError } from "@/lib/soroban";
+import { getContractInfo, getContractWasm, getContractWasmInfo, getWasmUploadLedger } from "@/lib/soroban";
 import { matchesEtag, wasmEtag } from "@/lib/http-cache";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
+import { rpcFailureResponse } from "@/lib/upstream-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
@@ -30,14 +31,13 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   try {
     info = await getContractInfo(params.id);
   } catch (err) {
-    if (isRpcUnreachableError(err)) {
-      return apiError(502, "RPC_UNREACHABLE", "RPC unreachable");
-    }
+    const failure = rpcFailureResponse(err);
+    if (failure) return failure;
     throw err;
   }
 
   if (!info) {
-    return apiError(404, "CONTRACT_NOT_FOUND", "Contract not found or unreachable");
+    return apiError(404, "CONTRACT_NOT_FOUND", "Contract not found");
   }
   if (info.executable !== "wasm") {
     return apiError(400, "NOT_A_WASM_CONTRACT", "This contract has no WASM — it's a Stellar Asset Contract");

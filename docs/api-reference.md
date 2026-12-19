@@ -191,7 +191,46 @@ CI) fails if it is invalid or misses a route.
 Every response carries an `X-Request-ID` header. Send your own (1-128 visible
 ASCII characters) and it is echoed back; otherwise a UUID v4 is generated.
 Server log lines written while handling the request are prefixed with
-`[req:<id>]`, so quote the ID when reporting an error.
+`[req:<id>]`, or carry it as `requestId` when they are JSON, so quote the ID when
+reporting an error.
+
+## Upstream request logs
+
+The server logs every request it makes to Horizon or the Soroban RPC node as one
+JSON object per line, shaped like the indexer's logs:
+
+```json
+{
+  "level": "info",
+  "timestamp": "2026-12-01T12:00:00.000Z",
+  "service": "frontend",
+  "requestId": "0b8f6c1e-...",
+  "msg": "upstream request",
+  "upstream": "horizon",
+  "operation": "/ledgers/4064026",
+  "outcome": "ok",
+  "status": 200,
+  "durationMs": 182
+}
+```
+
+| Field        | Value                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `requestId`  | The `X-Request-ID` of the request being served, or `null` outside one.                     |
+| `upstream`   | `horizon` or `soroban-rpc`.                                                                |
+| `operation`  | The Horizon path, or the RPC method such as `getLedgerEntries`.                            |
+| `outcome`    | `ok`, `not_found` (a 404, which is an ordinary answer) or `error`.                         |
+| `status`     | The HTTP status, or `null` when no response arrived.                                       |
+| `durationMs` | Time until the response, or until the failure. Near 0 when Next.js served it from its cache. |
+| `error`      | The error's name, only when the request threw.                                             |
+
+`error` outcomes have level `warn` and go to stderr; the rest are `info` on
+stdout. For example, to list slow or failed requests:
+
+```sh
+docker compose logs --no-log-prefix frontend |
+  jq -cR 'fromjson? | select(.msg == "upstream request" and (.durationMs > 1000 or .outcome == "error"))'
+```
 
 ## Transaction events
 
@@ -282,6 +321,11 @@ Every `4xx` and `5xx` response has this body. `details` is optional.
 
 Match on `code`; the wording of `message` may change.
 
+A `404` means Horizon or the RPC node positively answered that the record doesn't
+exist. When the upstream is down, times out or fails instead, the answer is a
+`502`: the record may well exist, so retry later rather than treating it as
+missing.
+
 | Code                      | Status | Meaning                                                        |
 | ------------------------- | ------ | -------------------------------------------------------------- |
 | `MISSING_PARAMETER`       | 400    | A required query parameter or body field is absent.            |
@@ -296,10 +340,10 @@ Match on `code`; the wording of `message` may change.
 | `NOT_A_WASM_CONTRACT`     | 400    | `/wasm` was asked about a Stellar Asset Contract.              |
 | `NOT_FOUND`               | 404    | No such API endpoint.                                          |
 | `ACCOUNT_NOT_FOUND`       | 404    | The account doesn't exist.                                     |
-| `CONTRACT_NOT_FOUND`      | 404    | The contract doesn't exist or couldn't be read.                |
+| `CONTRACT_NOT_FOUND`      | 404    | The contract doesn't exist.                                    |
 | `NO_CONTRACT_SPEC`        | 404    | The contract has no spec section.                              |
-| `TRANSACTION_NOT_FOUND`   | 404    | The transaction couldn't be fetched.                           |
-| `LEDGER_NOT_FOUND`        | 404    | The ledger couldn't be fetched.                                |
+| `TRANSACTION_NOT_FOUND`   | 404    | Horizon has no such transaction.                               |
+| `LEDGER_NOT_FOUND`        | 404    | Horizon has no such ledger.                                    |
 | `STORAGE_ENTRY_NOT_FOUND` | 404    | No storage entry exists for that key.                          |
 | `METHOD_NOT_ALLOWED`      | 405    | The endpoint doesn't support that method; see `Allow`.         |
 | `EVENTS_UNAVAILABLE`      | 410    | Neither the RPC node nor the indexer has the transaction's events. |

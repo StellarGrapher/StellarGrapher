@@ -3,6 +3,7 @@ import { lookupStorageEntry, parseStorageKeyInput, type StorageKeyKind } from "@
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
+import { rpcFailureResponse } from "@/lib/upstream-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
@@ -31,15 +32,23 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "INVALID_PARAMETER", `kind must be one of: ${VALID_KINDS.join(", ")}`);
   }
 
+  let scKey: ReturnType<typeof parseStorageKeyInput>;
   try {
-    const scKey = parseStorageKeyInput(key, kind);
+    scKey = parseStorageKeyInput(key, kind);
+  } catch (err) {
+    return apiError(400, "INVALID_STORAGE_KEY", err instanceof Error ? err.message : "Invalid key");
+  }
+
+  try {
     const entry = await lookupStorageEntry(params.id, scKey, durability);
     if (!entry) {
       return apiError(404, "STORAGE_ENTRY_NOT_FOUND", "No entry found for that key");
     }
     return NextResponse.json(entry);
   } catch (err) {
-    return apiError(400, "INVALID_STORAGE_KEY", err instanceof Error ? err.message : "Invalid key");
+    const failure = rpcFailureResponse(err);
+    if (failure) return failure;
+    throw err;
   }
 });
 

@@ -40,6 +40,8 @@ const isHttpsDeployment =
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  // Runs src/instrumentation.ts, which validates the environment at startup.
+  experimental: { instrumentationHook: true },
   // Gzips pages and assets. API routes also negotiate Brotli (src/lib/compression.ts).
   compress: true,
   async headers() {
