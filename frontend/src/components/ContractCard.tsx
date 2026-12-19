@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 import TtlStatusBadge from "./TtlStatusBadge";
 import { shortHash } from "@/lib/format";
 

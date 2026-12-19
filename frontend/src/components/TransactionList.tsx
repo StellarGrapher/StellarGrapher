@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./NetworkLink";
 import CopyButton from "@/components/CopyButton";
 import { shortHash } from "@/lib/format";
 import { isNearBottom } from "@/lib/infinite-scroll";

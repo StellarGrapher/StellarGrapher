@@ -3,6 +3,7 @@
 import { memo, useEffect, useState } from "react";
 import { buildFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
 import { formatNumber } from "@/lib/format";
+import { startLedgerPolling } from "@/lib/ledger-polling";
 import type { RecentFees } from "@/lib/horizon";
 
 const REFRESH_MS = 6000;
@@ -42,10 +43,10 @@ function FeeHistogram() {
       }
     }
     load();
-    const id = setInterval(load, REFRESH_MS);
+    const stopPolling = startLedgerPolling(load, REFRESH_MS);
     return () => {
       cancelled = true;
-      clearInterval(id);
+      stopPolling();
     };
   }, []);
 

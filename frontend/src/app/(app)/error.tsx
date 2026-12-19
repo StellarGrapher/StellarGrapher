@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/NetworkLink";
 import { useEffect } from "react";
 
 const RPC_URL = process.env.NEXT_PUBLIC_SOROBAN_RPC_URL;

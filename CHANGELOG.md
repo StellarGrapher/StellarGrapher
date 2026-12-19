@@ -20,6 +20,10 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- The `?network=` selection is kept across links, search and keyboard shortcuts, and the header says when it differs from the network on screen (#194)
+- `/api/health/live` and `/api/health/ready` separate liveness from readiness; the Compose healthcheck uses the former (#195)
+- A `Retry-After` from Horizon or the Soroban RPC is honoured and passed on to API clients as a 503 `UPSTREAM_BUSY` (#197)
+- Ledger polling backs off while the tab is hidden and catches up when it is shown again (#198)
 - `/api/health` reports RPC, Horizon and Postgres status for load balancers and monitoring (#57)
 - Simulation results include a `feeBreakdown` and the `resources` used (#59)
 - `/api/contract/[id]/wasm` is cacheable for an hour and supports `ETag` revalidation (#60)
