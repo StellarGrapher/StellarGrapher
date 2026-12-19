@@ -3,10 +3,14 @@ import AutoRefresh from "@/components/AutoRefresh";
 import FeeHistogram from "@/components/FeeHistogram";
 import LedgerStats from "@/components/LedgerStats";
 import { getLatestLedger } from "@/lib/horizon";
+import { pageMetadata } from "@/lib/page-metadata";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Network Stats — Prism" };
+export const metadata: Metadata = pageMetadata({
+  title: "Network Stats — Prism",
+  description: "Ledger activity and recent transaction fees.",
+});
 
 export default async function StatsPage() {
   const ledger = await getLatestLedger().catch(() => null);

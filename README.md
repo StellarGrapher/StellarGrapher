@@ -20,7 +20,7 @@ When a developer deploys a Soroban contract, they need to inspect its storage st
 - View deployed contract WASM bytecode and metadata
 - Inspect live contract storage (persistent, temporary, and instance storage)
 - Browse full invocation history with inputs and outputs
-- View all emitted contract events with filtering
+- View all emitted contract events with filtering, streamed live when the indexer is running
 
 ### Transaction Explorer
 - Detailed transaction breakdown with Soroban-specific operation decoding
@@ -92,6 +92,8 @@ docker compose up
 This runs Postgres, the indexer (`indexer/`), and the frontend together — see [Architecture](#architecture) above for what running the indexer actually buys you.
 
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
+
+For a mainnet deployment, see the [production RPC provider requirements](./docs/mainnet-rpc.md). Page titles and social cards name the network set by `NEXT_PUBLIC_NETWORK`.
 
 ### Content-Security-Policy
 
@@ -254,6 +256,7 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | --- | --- |
 | [docs/onboarding.md](./docs/onboarding.md) | First pull request walkthrough (frontend, indexer, contracts). |
 | [docs/api-reference.md](./docs/api-reference.md) | The JSON API and its rate-limiting/back-off model. |
+| [docs/mainnet-rpc.md](./docs/mainnet-rpc.md) | What a production mainnet RPC provider must support. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
 | [ENVIRONMENT.md](./ENVIRONMENT.md) | Every environment variable, with defaults. |
 | [GLOSSARY.md](./GLOSSARY.md) | Soroban and Stellar terms in plain language. |

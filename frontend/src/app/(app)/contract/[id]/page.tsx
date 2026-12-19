@@ -16,6 +16,7 @@ import PrintButton from "@/components/PrintButton";
 import RecordView from "@/components/RecordView";
 import WasmSizeBreakdown from "@/components/WasmSizeBreakdown";
 import { config } from "@/lib/config";
+import { pageMetadata } from "@/lib/page-metadata";
 import { EVENT_PAGE_SIZE, INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 
 export const dynamic = "force-dynamic";
@@ -75,12 +76,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = info
     ? `Contract ${contractId} on Stellar Soroban — executable: ${info.executable}.`
     : `Contract ${contractId} on Stellar Soroban.`;
-  return {
-    title,
-    description,
-    openGraph: { title, description },
-    twitter: { title, description },
-  };
+  return pageMetadata({ title, description });
 }
 
 const TTL_DOCS_URL = "https://developers.stellar.org/docs/learn/smart-contract-internals/state-archival";

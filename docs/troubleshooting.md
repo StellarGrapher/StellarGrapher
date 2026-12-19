@@ -48,6 +48,9 @@ several indexers behind one egress IP, can exceed the node's budget.
   429s do not lose data — the cursor only advances after a successful page.
 - Run fewer indexer replicas against the same RPC endpoint.
 
+See [production RPC provider requirements](./mainnet-rpc.md) for sizing a mainnet
+plan.
+
 ## Front-end showing "indexer not available"
 
 **Symptom.** The contract page renders, but storage-key enumeration, full

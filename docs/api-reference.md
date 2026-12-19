@@ -24,12 +24,14 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 | `GET`  | `/api/contract/[id]/storage/keys`      | Paginated storage keys (requires the indexer).                     |
 | `GET`  | `/api/contract/[id]/invocations`       | Paginated invocation history (cursor-based).                       |
 | `GET`  | `/api/contract/[id]/events`            | Paginated emitted events (cursor-based).                           |
+| `GET`  | `/api/contract/[id]/events/stream`     | Live events over Server-Sent Events (requires the indexer).        |
 | `GET`  | `/api/contract/[id]/wasm`              | Download the raw WASM bytecode.                                    |
 | `POST` | `/api/contract/[id]/simulate`          | Read-only contract simulation (dry run).                           |
 | `GET`  | `/api/contract/[id]/abi`               | Functions, events and errors from the contract's spec.             |
 | `GET`  | `/api/account/[id]/contracts`          | Paginated contracts deployed by an account (requires the indexer). |
 | `GET`  | `/api/stats/network`                   | Aggregated network statistics.                                     |
 | `GET`  | `/api/search?q=<term>`                 | Categorised search hits.                                           |
+| `POST` | `/graphql`                             | GraphQL over the indexed data (requires the indexer).              |
 
 Paginated endpoints accept `?limit=` and `?cursor=` query parameters; see
 [ADR 0001](../adr/0001-cursor-based-pagination.md) for why pagination is
@@ -43,6 +45,60 @@ and is capped at 100. Pass `nextCursor` back as `cursor` for the next older
 page; it is `null` on the last page. Without an indexer the RPC node's retention
 window cannot be paged, so one page is returned and `nextCursor` is always
 `null`.
+
+## Live event stream
+
+`GET /api/contract/[id]/events/stream` is a Server-Sent Events stream. It sends
+an `events` message with the 50 newest events on connect, and again within a few
+seconds of the indexer storing new ones:
+
+```
+event: events
+data: {"events":[],"nextCursor":null}
+```
+
+Each message replaces the previous one, so a client that reconnects has missed
+nothing. The server ends a stream after five minutes; `EventSource` reconnects by
+itself. Without an indexer it answers `503` with `INDEXER_NOT_CONFIGURED`; poll
+`/api/contract/[id]/events` instead.
+
+```sh
+curl -N http://localhost:3000/api/contract/<id>/events/stream
+```
+
+A reverse proxy must not buffer the response. Prism sends `X-Accel-Buffering: no`,
+which nginx honours.
+
+## GraphQL
+
+`POST /graphql` takes a JSON body with `query` and optional `variables` and
+`operationName`. Without an indexer it answers `503` with
+`INDEXER_NOT_CONFIGURED`.
+
+| Field            | Filters                                                                    |
+| ---------------- | -------------------------------------------------------------------------- |
+| `contracts`      | `contractId`, `creator`, `deployerAccountId`                               |
+| `events`         | `contractId`, `txHash`, `type`, `topic`                                    |
+| `invocations`    | `contractId`, `txHash`, `functionName`, `sourceAccount`, `successful`      |
+| `storageChanges` | `contractId`, `txHash`, `durability`, `key`, `changeType`                  |
+| `storage`        | `contractId` (required), `durability`, `key`                               |
+
+`storage` returns a list of live entries. The others return
+`{ items, nextCursor }`, newest first, and also take `limit` (default 25, at most
+100), `cursor` and the [range filters](#filtering-events-and-invocations).
+`events`, `invocations` and `storageChanges` need a `contractId` or `txHash`.
+
+```sh
+curl http://localhost:3000/graphql -H 'Content-Type: application/json' -d '{
+  "query": "query ($id: String!) { events(contractId: $id, topic: \"transfer\", limit: 10) { items { topic value ledger } nextCursor } }",
+  "variables": { "id": "C..." }
+}'
+```
+
+An invalid document answers `400`; errors while running one answer `200`. Both
+use GraphQL's own `{ "errors": [] }` body, with a code from [Errors](#errors) in
+`extensions.code` where one applies. A request may query at most 10 top-level
+fields, counting aliases. Introspection is disabled when `NODE_ENV=production`.
 
 ## Contract WASM
 
@@ -339,6 +395,8 @@ block the others. Counters live in memory, one set per process.
 | `/api/contract/[id]/storage/keys`                | `contract-storage-keys`    | 30 / min   |
 | `/api/contract/[id]/invocations`                 | `contract-invocations`     | 30 / min   |
 | `/api/contract/[id]/events`                      | `contract-events`          | 30 / min   |
+| `/api/contract/[id]/events/stream`               | `contract-events-stream`   | 30 / min   |
+| `/graphql`                                       | `graphql`                  | 30 / min   |
 | `/api/contract/[id]/wasm`                        | `contract-wasm`            | 30 / min   |
 | `/api/contract/[id]/simulate`                    | `contract-simulate`        | **5 / min**  |
 | `/api/contract/[id]/abi`                         | `contract-abi`             | 30 / min   |

@@ -8,6 +8,11 @@ import { filterEventsByTopic } from "@/lib/event-filter";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { apiErrorMessage } from "@/lib/api-error-message";
 
+/** Polling interval while the event stream is unsupported or down. */
+const STREAM_FALLBACK_POLL_MS = 6_000;
+/** Delay before reopening a stream the browser has given up on. */
+const STREAM_RETRY_MS = 15_000;
+
 interface Props {
   contractId: string;
   initialEvents: ContractEvent[];
@@ -21,6 +26,7 @@ interface Props {
   /** Event declarations from the contract spec, used to name and label events. */
   specs?: ContractEventSpec[];
   title: string;
+  /** Polling interval when there is no indexer to stream from. */
   intervalMs?: number;
   stickyHeader?: boolean;
   exportCsv?: boolean;
@@ -42,6 +48,7 @@ export default function LiveEventLog({
   const [events, setEvents] = useState(initialEvents);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
   const [error, setError] = useState<string | null>(initialError);
+  const [streaming, setStreaming] = useState(false);
 
   const [topicQuery, setTopicQuery] = useState("");
   const [anyTopic, setAnyTopic] = useState(false);
@@ -72,24 +79,74 @@ export default function LiveEventLog({
   const filtering = topicQuery.trim() !== "";
   const visibleEvents = filterEventsByTopic(events, topicQuery, anyTopic);
 
+  // Events are streamed from the indexer, and polled whenever no stream is open.
   useEffect(() => {
-    const id = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
-          return;
+    let source: EventSource | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function startPolling(everyMs: number) {
+      if (pollTimer !== undefined) return;
+      const timer = setInterval(async () => {
+        // A response that lands after polling stopped could be older than the stream's data.
+        const stale = () => pollTimer !== timer;
+        try {
+          const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
+          const data = await res.json();
+          if (stale()) return;
+          if (!res.ok || data.error) {
+            setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
+            return;
+          }
+          setEvents(data.events);
+          setNextCursor(data.nextCursor ?? null);
+          setError(null);
+        } catch {
+          if (!stale()) setError("The events API could not be reached.");
         }
+      }, everyMs);
+      pollTimer = timer;
+    }
+
+    function stopPolling() {
+      clearInterval(pollTimer);
+      pollTimer = undefined;
+    }
+
+    function connect() {
+      const stream = new EventSource(`/api/contract/${contractId}/events/stream`);
+      source = stream;
+      stream.onopen = () => {
+        stopPolling();
+        setStreaming(true);
+      };
+      stream.addEventListener("events", (message) => {
+        const data = JSON.parse((message as MessageEvent<string>).data);
         setEvents(data.events);
         setNextCursor(data.nextCursor ?? null);
         setError(null);
-      } catch {
-        setError("The events API could not be reached.");
-      }
-    }, intervalMs);
-    return () => clearInterval(id);
-  }, [contractId, intervalMs, limit]);
+      });
+      stream.onerror = () => {
+        setStreaming(false);
+        startPolling(STREAM_FALLBACK_POLL_MS);
+        // The browser retries dropped connections itself, but not error responses.
+        if (stream.readyState === EventSource.CLOSED) {
+          retryTimer = setTimeout(connect, STREAM_RETRY_MS);
+        }
+      };
+    }
+
+    if (rpcFallback) startPolling(intervalMs);
+    else if (typeof EventSource === "undefined") startPolling(STREAM_FALLBACK_POLL_MS);
+    else connect();
+
+    return () => {
+      source?.close();
+      clearTimeout(retryTimer);
+      stopPolling();
+      setStreaming(false);
+    };
+  }, [contractId, intervalMs, limit, rpcFallback]);
 
   return (
     <>
@@ -128,6 +185,7 @@ export default function LiveEventLog({
           />
           Match any topic
         </label>
+        <span className="text-xs text-prism-muted">{streaming ? "Live stream" : "Polling"}</span>
         {filtering && !error && (
           <span role="status" className="text-xs text-prism-muted">
             {visibleEvents.length} of {events.length} loaded events

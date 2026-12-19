@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { config } from "@/lib/config";
+import { pageMetadata } from "@/lib/page-metadata";
 import "../globals.css";
 import "../print.css";
 import Navbar from "@/components/Navbar";
@@ -10,13 +11,10 @@ import KeyboardShortcutsProvider from "@/components/KeyboardShortcutsProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL(config.siteUrl),
-  title: "Prism — Soroban Block Explorer",
-  description: "Open-source block explorer with full Soroban smart contract support for the Stellar network.",
-  openGraph: {
-    title: "Prism Explorer",
-    description: "Explore Stellar transactions, contracts, events, and storage.",
-    type: "website",
-  },
+  ...pageMetadata({
+    title: "Prism — Soroban Block Explorer",
+    description: "Open-source block explorer with full Soroban smart contract support for the Stellar network.",
+  }),
 };
 
 /**

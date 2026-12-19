@@ -73,6 +73,8 @@ interface Operation {
   parameters?: object[];
   requestBody?: object;
   ok: Schema;
+  /** Media type of the 200 response, when it isn't JSON. */
+  okType?: string;
   /** Extra media types of the 200 response. */
   alsoReturns?: Record<string, { schema: Schema }>;
   /** Error statuses beyond the 429 and 500 every route can answer with. */
@@ -89,7 +91,10 @@ function operation(op: Operation) {
   };
   const ok = jsonResponse("Success", op.ok);
   const responses: Record<string, object> = {
-    200: { ...ok, content: { ...ok.content, ...op.alsoReturns } },
+    200: {
+      ...ok,
+      content: { [op.okType ?? "application/json"]: { schema: op.ok }, ...op.alsoReturns },
+    },
   };
   for (const [status, description] of Object.entries(errors)) {
     const legacy = op.legacy?.includes(Number(status));
@@ -246,6 +251,17 @@ const paths = {
       502: "`UPSTREAM_ERROR`",
     },
     legacy: [400],
+  }),
+  "/api/contract/{id}/events/stream": get({
+    operationId: "streamContractEvents",
+    tag: "Contracts",
+    summary: "Live event stream (Server-Sent Events)",
+    description:
+      "Sends an `events` message with `{ events, nextCursor }`, the 50 newest events, on connect and whenever they change. The server ends each stream after five minutes; reconnect to continue. Requires the indexer.",
+    parameters: [contractId],
+    ok: string,
+    okType: "text/event-stream",
+    errors: { 400: "`INVALID_PARAMETER`", 503: "`INDEXER_NOT_CONFIGURED`" },
   }),
   "/api/contract/{id}/invocations": get({
     operationId: "listContractInvocations",

@@ -15,7 +15,7 @@ The frontend runs standalone against public endpoints with only
 
 | Name                        | Required | Default                                   | Description |
 | --------------------------- | -------- | ----------------------------------------- | ----------- |
-| `NEXT_PUBLIC_NETWORK`       | no       | `testnet`                                 | Stellar network: `testnet`, `mainnet`, or `futurenet`. Selects the default Horizon/RPC endpoints. |
+| `NEXT_PUBLIC_NETWORK`       | no       | `testnet`                                 | Stellar network: `testnet`, `mainnet`, or `futurenet`. Selects the default Horizon/RPC endpoints and is named in page titles and social cards. |
 | `NEXT_PUBLIC_HORIZON_URL`   | no       | per-network public Horizon URL            | Horizon REST endpoint. Override to use your own node. |
 | `NEXT_PUBLIC_SOROBAN_RPC_URL` | no     | per-network public Soroban RPC URL        | Soroban RPC endpoint for contract data. Override to use your own node. |
 | `NEXT_PUBLIC_SITE_URL`      | no       | `http://localhost:3000`                   | Public site URL, used to build absolute OG/social image URLs. |
@@ -77,6 +77,8 @@ NEXT_PUBLIC_NETWORK=testnet
 
 ## Related
 
+- [docs/mainnet-rpc.md](docs/mainnet-rpc.md) — choosing an RPC provider for a
+  production mainnet deployment.
 - [docs/troubleshooting.md](docs/troubleshooting.md) — diagnosing misconfigured
   variables (Postgres, RPC 429s, "indexer not available").
 - [GLOSSARY.md](GLOSSARY.md) — definitions for the Soroban terms above.

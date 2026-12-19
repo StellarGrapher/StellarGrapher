@@ -4,6 +4,7 @@ import { xdr } from "@stellar/stellar-sdk";
 import { getTransaction, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
 import { config } from "@/lib/config";
+import { pageMetadata } from "@/lib/page-metadata";
 import { sendTransactionCurl } from "@/lib/curl";
 import { getInvocationReturnValue } from "@/lib/soroban";
 import { decodeInvocations, decodeTransactionFailure, getResourceUsage } from "@/lib/xdr";
@@ -29,21 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const status = tx.successful ? "Success" : "Failed";
     const title = `Transaction ${shortHash} — ${status}`;
     const description = `Stellar transaction ${params.hash}: ${status}, ledger ${tx.ledger}, ${tx.operationCount} operation${tx.operationCount === 1 ? "" : "s"}, fee ${stroopsToXlm(tx.fee)}.`;
-    return {
-      title,
-      description,
-      openGraph: { title, description },
-      twitter: { title, description },
-    };
+    return pageMetadata({ title, description });
   } catch {
     const title = `Transaction ${shortHash}`;
     const description = `Stellar transaction ${params.hash}.`;
-    return {
-      title,
-      description,
-      openGraph: { title, description },
-      twitter: { title, description },
-    };
+    return pageMetadata({ title, description });
   }
 }
 
