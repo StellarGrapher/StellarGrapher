@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 import SearchBar from "./SearchBar";
 import NavLinks from "./NavLinks";
 import { NetworkSelector } from "./NetworkSelector";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 import type { InvocationHistoryItem } from "@/types";
 import { shortHash } from "@/lib/format";
 import EmptyState from "@/components/EmptyState";

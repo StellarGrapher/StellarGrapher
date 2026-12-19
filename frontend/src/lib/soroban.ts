@@ -16,6 +16,7 @@ import {
 } from "./xdr";
 import { config } from "./config";
 import { logger } from "./logger";
+import { noteUpstreamFailure, upstreamBusy, UpstreamBusyError } from "./upstream-retry";
 import { parseWasmSections } from "./wasm-sections";
 import { getFeeRates, nonRefundableFee } from "./soroban-fees";
 import { MAX_TTL_IDS } from "./ttl";
@@ -38,11 +39,26 @@ const RPC_URL = config.sorobanRpcUrl;
 
 let _server: rpc.Server | undefined;
 function server(): rpc.Server {
-  if (!_server) _server = new rpc.Server(RPC_URL, { timeout: 10_000 });
+  if (!_server) {
+    _server = new rpc.Server(RPC_URL, { timeout: 10_000 });
+    const { request, response } = _server.httpClient.interceptors;
+    request.use((options) => {
+      const busy = upstreamBusy("Soroban RPC");
+      if (busy) throw busy;
+      return options;
+    });
+    response.use(
+      (res) => res,
+      (err) => {
+        throw noteUpstreamFailure("Soroban RPC", err?.response) ?? err;
+      }
+    );
+  }
   return _server;
 }
 
 export function isRpcUnreachableError(error: unknown): boolean {
+  if (error instanceof UpstreamBusyError) return true;
   const message = error instanceof Error ? error.message : String(error ?? "");
   return /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|network|unreachable|timeout|socket hang up/i.test(
     message,
@@ -96,6 +112,9 @@ export async function getContractInfo(contractId: string): Promise<ContractInfo 
     };
   } catch (error) {
     if (isRpcUnreachableError(error)) throw error;
+    // The SDK reports a throttled lookup as a missing entry.
+    const busy = upstreamBusy("Soroban RPC");
+    if (busy) throw busy;
     return null;
   }
 
@@ -651,7 +670,8 @@ async function estimateRefundableFee(
 /**
  * Simulate a read-only contract call against the configured network and return
  * its result, fee breakdown, and resource usage. Never mutates state; a failed
- * simulation is reported with `success: false` and an `error` message.
+ * simulation is reported with `success: false` and an `error` message. Throws
+ * `UpstreamBusyError` while the RPC node has asked Prism to wait.
  */
 export async function simulateInvocation(
   contractId: string,
@@ -698,6 +718,7 @@ export async function simulateInvocation(
       },
     };
   } catch (err) {
+    if (err instanceof UpstreamBusyError) throw err;
     return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
 }

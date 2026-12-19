@@ -448,7 +448,7 @@ Before deploying Prism to production, verify:
 ### Infrastructure
 - [ ] Configure reverse proxy with rate limiting
 - [ ] Verify rate limiting works end-to-end
-- [ ] Set up monitoring on `/api/health` endpoint
+- [ ] Set up monitoring on `/api/health/ready`, and restarts on `/api/health/live`
 - [ ] Configure alerting for service downtime
 - [ ] Set up log aggregation
 - [ ] Configure automated backups for PostgreSQL
@@ -482,7 +482,7 @@ Before deploying Prism to production, verify:
 ### Infrastructure
 - [ ] Configure reverse proxy with rate limiting
 - [ ] Verify rate limiting works end-to-end
-- [ ] Set up monitoring on `/api/health` endpoint
+- [ ] Set up monitoring on `/api/health/ready`, and restarts on `/api/health/live`
 - [ ] Configure alerting for service downtime
 - [ ] Set up log aggregation
 - [ ] Configure automated backups for PostgreSQL

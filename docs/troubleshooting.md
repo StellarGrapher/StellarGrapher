@@ -48,6 +48,11 @@ several indexers behind one egress IP, can exceed the node's budget.
   429s do not lose data — the cursor only advances after a successful page.
 - Run fewer indexer replicas against the same RPC endpoint.
 
+The frontend API answers `503` with `UPSTREAM_BUSY` for the same reason: the RPC
+node or Horizon sent a `Retry-After`, and Prism is waiting it out (5 minutes at
+most). If it happens often, point `NEXT_PUBLIC_SOROBAN_RPC_URL` or
+`NEXT_PUBLIC_HORIZON_URL` at a node with a higher limit.
+
 ## Front-end showing "indexer not available"
 
 **Symptom.** The contract page renders, but storage-key enumeration, full
@@ -93,7 +98,11 @@ already holds the host port.
 
 - **Indexer health:** `curl http://localhost:8080/healthz` — `200` is healthy,
   `503` means the cursor is lagging beyond `HEALTH_MAX_LEDGER_LAG`.
-- **Frontend health:** `curl http://localhost:3000/` should return `200`.
+- **Frontend liveness:** `curl http://localhost:3000/api/health/live` returns
+  `200` whenever the process is running.
+- **Frontend readiness:** `curl http://localhost:3000/api/health/ready` returns
+  `200` when the RPC node, Horizon and (if configured) Postgres all answer, and
+  `503` with the failing component otherwise.
 - **Logs:** `docker compose logs -f indexer` and
   `docker compose logs -f frontend`.
 - **Rate limits:** if the frontend itself is returning `429`, see the

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./NetworkLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readBookmarks, removeBookmark, type Bookmark } from "@/lib/bookmarks";

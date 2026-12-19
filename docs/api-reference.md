@@ -13,6 +13,8 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 | Method | Path                                   | Description                                                        |
 | ------ | -------------------------------------- | ------------------------------------------------------------------ |
 | `GET`  | `/api/health`                          | Status of the RPC, Horizon and Postgres components.                |
+| `GET`  | `/api/health/live`                     | Liveness probe: the process is running.                            |
+| `GET`  | `/api/health/ready`                    | Readiness probe: the same report as `/api/health`.                 |
 | `GET`  | `/api/ledger/[seq]`                    | A single ledger by sequence number.                                |
 | `GET`  | `/api/tx/[hash]`                       | A single transaction by hash.                                      |
 | `GET`  | `/api/tx/[hash]/events`                | Contract events one transaction emitted.                           |
@@ -137,7 +139,11 @@ counts against the rate limit.
 
 ## Health
 
-`GET /api/health` checks the Soroban RPC node, Horizon and the indexer's
+`GET /api/health/live` answers `200` with `{ "status": "ok" }` whenever the
+process is running. It checks nothing else, so use it to decide when to restart
+Prism.
+
+`GET /api/health/ready` checks the Soroban RPC node, Horizon and the indexer's
 Postgres database. It answers `200` when `status` is `ok` and `503` when it is
 `degraded`, with the same body either way:
 
@@ -147,7 +153,8 @@ Postgres database. It answers `200` when `status` is `ok` and `503` when it is
 
 A component is `ok`, `down` (failed or took over 3 seconds) or, for `db` without
 a `DATABASE_URL`, `not_configured`, which doesn't degrade the status. Results are
-reused for 5 seconds, and the endpoint isn't rate-limited.
+reused for 5 seconds. `GET /api/health` returns the same report. None of the
+three is rate-limited.
 
 ## Simulation
 
@@ -310,6 +317,7 @@ Match on `code`; the wording of `message` may change.
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer (`503` from account contracts). |
 | `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |
 | `UPSTREAM_ERROR`          | 502    | Horizon or the RPC node failed to answer the request.          |
+| `UPSTREAM_BUSY`           | 503    | Horizon or the RPC node asked Prism to wait; `details.retryAfter` is in seconds. |
 
 ## Compression
 
@@ -322,8 +330,8 @@ curl --compressed -D - -o /dev/null http://localhost:3000/api/tx/<hash>
 
 ## Rate limiting
 
-Every `/api/*` route except `/api/health` is rate-limited **per client** with a
-fixed-window counter.
+Every `/api/*` route except `/api/health`, `/api/health/live` and
+`/api/health/ready` is rate-limited **per client** with a fixed-window counter.
 Each route keeps its own counter, so exhausting the limit on one route does not
 block the others. Counters live in memory, one set per process.
 
@@ -374,7 +382,19 @@ Retry-After: 42
 ```
 
 `Retry-After` is always an integer number of **seconds** (for example `42`). It
-is only present on `429` responses.
+is only present on `429` responses and on `503` responses with the code
+`UPSTREAM_BUSY`.
+
+### Upstream limits
+
+When Horizon or the Soroban RPC node answers `429` or `503` with a `Retry-After`
+header (seconds or an HTTP date), Prism makes no further calls to it until that
+time has passed, or for 5 minutes if it asks for longer. A request that fails
+because of this gets `503`, the code `UPSTREAM_BUSY` and a `Retry-After` header
+with the seconds left. `/api/contract/[id]/invocations` is an exception: without
+an indexer it answers `200` with an empty list, as it does for any RPC failure.
+Data served from the indexer is unaffected. The wait is kept in memory, per
+process.
 
 ### Recommended retry strategy
 
@@ -390,7 +410,7 @@ function requestWithBackoff(method, path, body):
     loop:
         res = httpRequest(method, path, body)
 
-        if res.status != 429:
+        if res.status != 429 and res has no header "Retry-After":
             return res
 
         # Prefer the server's hint; otherwise exponential back-off with jitter.
