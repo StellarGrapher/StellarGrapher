@@ -20,7 +20,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   }
 
   if (!isValidTxHash(params.hash)) {
-    return NextResponse.json({ error: "Invalid transaction hash format" }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", "Invalid transaction hash format");
   }
 
   let tx;

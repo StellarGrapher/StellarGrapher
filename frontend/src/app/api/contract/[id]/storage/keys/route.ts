@@ -20,8 +20,11 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   }
 
   if (!isIndexerConfigured()) {
-    // This body is the endpoint's contract (#47), not the structured error shape.
-    return NextResponse.json({ error: "indexer required" }, { status: 503 });
+    return apiError(
+      503,
+      "INDEXER_NOT_CONFIGURED",
+      "Listing storage keys requires the indexer"
+    );
   }
 
   const request = parsePageRequest(new URL(req.url), STORAGE_KEY_PAGE_SIZE);
