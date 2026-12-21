@@ -123,6 +123,9 @@ curl -o contract.wasm http://localhost:3000/api/contract/<id>/wasm
 }
 ```
 
+This route requires the indexer and answers `503` with `INDEXER_NOT_CONFIGURED`
+when it is unavailable, or `404` with `ACCOUNT_NOT_FOUND` for an unknown account.
+
 ## Filtering events and invocations
 
 `/api/contract/[id]/events` and `/api/contract/[id]/invocations` (CSV exports
@@ -165,10 +168,8 @@ and `cursor`.
 }
 ```
 
-Without an indexer it answers `503` with `{ "error": "indexer required" }`, which
-does not use the [structured error shape](#errors).
-It requires the indexer and answers `503` without one, or `404` with
-`ACCOUNT_NOT_FOUND` for an unknown account.
+Without an indexer it answers `503` with `INDEXER_NOT_CONFIGURED` and the
+[structured error shape](#errors).
 
 ## Network statistics
 
@@ -181,7 +182,10 @@ It requires the indexer and answers `503` without one, or `404` with
 `tps` (successful and failed transactions) and `avgLedgerCloseMs` are averaged
 over the last 20 ledger intervals. `activeContracts` counts contracts invoked or
 emitting events in the last 17,280 ledgers (about 24 hours), as seen by the
-indexer, and is `null` without one.
+indexer, and is `null` without one. The route sends `public, max-age=6` and a
+weak `ETag` derived from the latest ledger and active-contract count. Send that
+tag in `If-None-Match`; a matching validator answers `304 Not Modified`.
+An indexer database retrieval failure answers `502` without exposing internals.
 
 ## Caching
 

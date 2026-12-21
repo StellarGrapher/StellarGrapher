@@ -88,7 +88,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   }
 
   if (!isValidContractId(params.id)) {
-    return NextResponse.json({ error: "Invalid contract ID format" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format", { headers: cors });
   }
 
   const url = new URL(req.url);

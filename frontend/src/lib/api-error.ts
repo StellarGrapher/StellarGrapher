@@ -46,6 +46,6 @@ export function apiError(
 ): NextResponse<ApiErrorBody> {
   return NextResponse.json(
     { error: { code, message, ...(details ? { details } : {}) } },
-    { status, headers }
+    { status, headers: { "Cache-Control": "no-store", ...headers } }
   );
 }
