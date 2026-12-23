@@ -191,6 +191,11 @@ built from the ledger sequences behind the data. Send it back in `If-None-Match`
 to get `304 Not Modified` with no body while the data is unchanged. A `304` still
 counts against the rate limit.
 
+When a `200` body came from a server-side cache, it carries an `Age` header with
+the whole seconds since that body was cached (RFC 9111). A body built for the
+request has no `Age` header. Today only the WASM and ABI responses can be served
+from cache.
+
 ## Health
 
 `GET /api/health` checks the Soroban RPC node, Horizon and the indexer's
@@ -233,7 +238,8 @@ and the resources the call needs:
 `Cache-Control: public, max-age=3600, immutable` and an `ETag` derived from the
 ledger that uploaded the WASM and its hash. Send it back in `If-None-Match` to
 get a `304`. A client that honours the TTL can see the old WASM for up to an
-hour after a contract is upgraded.
+hour after a contract is upgraded. A `200` served from the parsed-ABI cache
+includes an `Age` header with the seconds since it was cached.
 
 ## OpenAPI spec
 

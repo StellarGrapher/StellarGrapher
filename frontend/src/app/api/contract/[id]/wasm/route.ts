@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getContractInfo, getContractWasmInfo, getWasmUploadLedger } from "@/lib/soroban";
-import { getContractInfo, getContractWasm, getContractWasmInfo, getWasmUploadLedger, isRpcUnreachableError } from "@/lib/soroban";
+import { getContractInfo, getContractWasm, getContractWasmInfo, getWasmUploadLedger, isRpcUnreachableError, wasmAbiCacheAgeSeconds } from "@/lib/soroban";
 import { matchesEtag, wasmEtag } from "@/lib/http-cache";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
@@ -48,11 +47,13 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const unchanged = etag && notModified(req, etag);
   if (unchanged) return unchanged;
 
+  // Read the cache age before the lookup, which may refill the cache.
+  const ageSeconds = info.wasmHash ? wasmAbiCacheAgeSeconds(info.wasmHash) : null;
   const wasm = await getContractWasmInfo(params.id);
   if (!wasm) {
     return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
   }
-  return NextResponse.json(wasm, { headers: etag ? cacheHeaders(etag) : undefined });
+  return NextResponse.json(wasm, { headers: etag ? cacheHeaders(etag, ageSeconds) : undefined });
 
   const uploadLedger = info.wasmHash ? await getWasmUploadLedger(info.wasmHash) : null;
   const etag = uploadLedger === null ? null : wasmEtag(uploadLedger, info.wasmHash!);

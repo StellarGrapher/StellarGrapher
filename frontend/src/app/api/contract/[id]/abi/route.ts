@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/lib/soroban";
+import { getContractInfo, getContractWasmInfo, isRpcUnreachableError, wasmAbiCacheAgeSeconds } from "@/lib/soroban";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
@@ -39,11 +39,13 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const unchanged = etag && notModified(req, etag);
   if (unchanged) return unchanged;
 
+  // Read the cache age before the lookup, which may refill the cache.
+  const ageSeconds = info.wasmHash ? wasmAbiCacheAgeSeconds(info.wasmHash) : null;
   const wasm = await getContractWasmInfo(params.id);
   if (!wasm) return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
   if (!wasm.hasSpec) return noSpec();
 
-  return NextResponse.json(toContractAbi(wasm), { headers: etag ? cacheHeaders(etag) : undefined });
+  return NextResponse.json(toContractAbi(wasm), { headers: etag ? cacheHeaders(etag, ageSeconds) : undefined });
 });
 
 export const { POST, PUT, PATCH, DELETE } = {

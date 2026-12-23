@@ -9,12 +9,16 @@ export function ledgerEtag(kind: string, ...ledgers: (number | undefined)[]): st
   return `W/"${[kind, ...ledgers.map((ledger) => ledger ?? "x")].join("-")}"`;
 }
 
-export function cacheHeaders(etag: string): Record<string, string> {
-  return { ETag: etag, "Cache-Control": LEDGER_CACHE_CONTROL };
+/**
+ * Headers for a cacheable 200. `ageSeconds` is how long the body sat in a
+ * server-side cache (RFC 9111 `Age`). Omit it for a body built for this request.
+ */
+export function cacheHeaders(etag: string, ageSeconds?: number | null): Record<string, string> {
+  const headers: Record<string, string> = { ETag: etag, "Cache-Control": LEDGER_CACHE_CONTROL };
+  if (ageSeconds != null) headers.Age = String(Math.max(0, Math.floor(ageSeconds)));
+  return headers;
 }
 
-/** Whether `If-None-Match` names this ETag, using the weak comparison RFC 9110 requires. */
-function matches(ifNoneMatch: string | null, etag: string): boolean {
 /**
  * ETag for a contract's WASM response. The upload ledger alone could repeat
  * (a contract upgraded between two WASMs uploaded in one ledger), so the hash
@@ -33,7 +37,6 @@ export function matchesEtag(ifNoneMatch: string | null, etag: string): boolean {
 
 /** The 304 to send when the client already holds this version, otherwise null. */
 export function notModified(req: Request, etag: string): Response | null {
-  if (!matches(req.headers.get("if-none-match"), etag)) return null;
   if (!matchesEtag(req.headers.get("if-none-match"), etag)) return null;
   return new Response(null, { status: 304, headers: cacheHeaders(etag) });
 }

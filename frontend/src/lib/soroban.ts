@@ -199,8 +199,18 @@ export async function getFullStorageEntries(contractId: string): Promise<Storage
  * changes. The cache is bounded to 200 entries; the oldest entry is evicted
  * when the cap is reached.
  */
-const wasmAbiCache = new Map<string, ContractWasmInfo>();
+const wasmAbiCache = new Map<string, { info: ContractWasmInfo; cachedAt: number }>();
 const WASM_CACHE_MAX = 200;
+
+/**
+ * Seconds since the parsed ABI for this WASM hash was cached, or null when it
+ * isn't cached. Feeds the `Age` header of responses served from the cache.
+ */
+export function wasmAbiCacheAgeSeconds(wasmHash: string): number | null {
+  const entry = wasmAbiCache.get(wasmHash);
+  if (!entry) return null;
+  return (Date.now() - entry.cachedAt) / 1000;
+}
 
 /** Fetch WASM bytecode size and best-effort parse its embedded ABI (contract spec), if any. */
 export async function getContractWasmInfo(contractId: string): Promise<ContractWasmInfo | null> {
@@ -209,7 +219,7 @@ export async function getContractWasmInfo(contractId: string): Promise<ContractW
     // serve a cache hit without downloading the bytecode at all.
     const info = await getContractInfo(contractId);
     if (info?.wasmHash && wasmAbiCache.has(info.wasmHash)) {
-      return wasmAbiCache.get(info.wasmHash)!;
+      return wasmAbiCache.get(info.wasmHash)!.info;
     }
 
     const wasm = await server().getContractWasmByContractId(contractId);
@@ -228,7 +238,7 @@ export async function getContractWasmInfo(contractId: string): Promise<ContractW
         const firstKey = wasmAbiCache.keys().next().value;
         if (firstKey !== undefined) wasmAbiCache.delete(firstKey);
       }
-      wasmAbiCache.set(info.wasmHash, result);
+      wasmAbiCache.set(info.wasmHash, { info: result, cachedAt: Date.now() });
     }
 
     return result;
