@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { logger } from "@/lib/logger";
 import { getContractInfo, getContractWasmInfo, getContractEventsPage, getInvocationHistoryPage, getFullStorageEntries, isRpcUnreachableError } from "@/lib/soroban";
@@ -15,6 +16,7 @@ import BookmarkButton from "@/components/BookmarkButton";
 import PrintButton from "@/components/PrintButton";
 import RecordView from "@/components/RecordView";
 import WasmSizeBreakdown from "@/components/WasmSizeBreakdown";
+import { SkeletonBlock } from "@/components/Skeleton";
 import { config } from "@/lib/config";
 import { pageMetadata } from "@/lib/page-metadata";
 import { EVENT_PAGE_SIZE, INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
@@ -100,6 +102,99 @@ function TtlBadge({ ttl }: { ttl: number | null | undefined }) {
   return null;
 }
 
+type WasmPromise = ReturnType<typeof getContractWasmInfo>;
+
+/** Shown while the WASM bytecode is downloaded and its embedded ABI is parsed. */
+function AbiPending() {
+  return (
+    <div role="status" aria-live="polite" className="space-y-3">
+      <p className="text-prism-muted text-sm">Parsing embedded ABI…</p>
+      <SkeletonBlock className="h-24 w-full" />
+    </div>
+  );
+}
+
+function SectionPending({ title }: { title: string }) {
+  return (
+    <section>
+      <h2 className="text-lg font-semibold mb-3">{title}</h2>
+      <AbiPending />
+    </section>
+  );
+}
+
+async function WasmSizeBadge({ wasmPromise }: { wasmPromise: WasmPromise }) {
+  const wasm = await wasmPromise;
+  if (wasm?.size == null) return null;
+  return (
+    <span className="ml-auto shrink-0 rounded bg-prism-surface px-2 py-1 text-xs font-mono text-prism-muted">
+      WASM: {(wasm.size / 1024).toFixed(2)} KB
+    </span>
+  );
+}
+
+async function OverviewSection({ info, wasmPromise }: { info: Awaited<ReturnType<typeof getContractInfo>>; wasmPromise: WasmPromise }) {
+  const wasm = await wasmPromise;
+  return (
+    <section>
+      <h2 className="text-lg font-semibold mb-3">Overview</h2>
+      <ContractOverview info={info} wasm={wasm} />
+    </section>
+  );
+}
+
+async function WasmSizeSection({ wasmPromise }: { wasmPromise: WasmPromise }) {
+  const wasm = await wasmPromise;
+  if (!wasm) return null;
+  return (
+    <section>
+      <h2 className="text-lg font-semibold mb-3">WASM size breakdown</h2>
+      <WasmSizeBreakdown size={wasm.size} sections={wasm.sections} />
+    </section>
+  );
+}
+
+async function InvokeSection({ contractId, wasmPromise }: { contractId: string; wasmPromise: WasmPromise }) {
+  const wasm = await wasmPromise;
+  if (!wasm || wasm.functions.length === 0) return null;
+  return (
+    <section data-print-hide>
+      <h2 className="text-lg font-semibold mb-3">Invoke (simulate)</h2>
+      <InvokeTool contractId={contractId} functions={wasm.functions} types={wasm.types} />
+    </section>
+  );
+}
+
+async function EventsSection({
+  contractId,
+  eventsPage,
+  rpcFallback,
+  wasmPromise,
+}: {
+  contractId: string;
+  eventsPage: Awaited<ReturnType<typeof getContractEventsPage>>;
+  rpcFallback: boolean;
+  wasmPromise: WasmPromise;
+}) {
+  const wasm = await wasmPromise;
+  return (
+    <section>
+      <LiveEventLog
+        contractId={contractId}
+        initialEvents={eventsPage.items}
+        initialNextCursor={eventsPage.nextCursor}
+        initialError={eventsPage.error}
+        limit={EVENT_PAGE_SIZE}
+        rpcFallback={rpcFallback}
+        specs={wasm?.events}
+        title="Events"
+        stickyHeader
+        exportCsv
+      />
+    </section>
+  );
+}
+
 export default async function ContractPage({ params }: Props) {
   const contractId = params.id;
   const rpcUrl = process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? "";
@@ -132,8 +227,11 @@ export default async function ContractPage({ params }: Props) {
     );
   }
 
-  const [wasm, eventsPage, invocationsPage, fullStorage] = await Promise.all([
-    info?.executable === "wasm" ? getContractWasmInfo(contractId) : Promise.resolve(null),
+  // Not awaited: the WASM download + ABI parse streams in behind Suspense boundaries
+  // below, so the rest of the page isn't held up by it. Shared by every consumer.
+  const wasmPromise: WasmPromise = info?.executable === "wasm" ? getContractWasmInfo(contractId) : Promise.resolve(null);
+
+  const [eventsPage, invocationsPage, fullStorage] = await Promise.all([
     getContractEventsPage(contractId, { limit: EVENT_PAGE_SIZE }),
     getInvocationHistoryPage(contractId, { limit: INVOCATION_PAGE_SIZE }),
     getFullStorageEntries(contractId),
@@ -141,8 +239,6 @@ export default async function ContractPage({ params }: Props) {
 
   const rpcFallback = !isIndexerConfigured();
   const storageCount = fullStorage.length > 0 ? fullStorage.length : (info?.instanceStorage ?? []).length;
-
-  const wasmSizeKb = wasm?.size != null ? wasm.size / 1024 : null;
 
   const expirationLedger = info?.liveUntilLedgerSeq ?? null;
   const ttl = info?.ttl ?? null;
@@ -163,11 +259,15 @@ export default async function ContractPage({ params }: Props) {
         <CopyButton value={contractId} what="contract ID" />
         <BookmarkButton contractId={contractId} />
         <PrintButton network={config.network} />
-        {wasmSizeKb != null && (
-          <span className="ml-auto shrink-0 rounded bg-prism-surface px-2 py-1 text-xs font-mono text-prism-muted">
-            WASM: {wasmSizeKb.toFixed(2)} KB
-          </span>
-        )}
+        <Suspense
+          fallback={
+            <span role="status" className="ml-auto shrink-0 rounded bg-prism-surface px-2 py-1 text-xs font-mono text-prism-muted animate-pulse">
+              Parsing ABI…
+            </span>
+          }
+        >
+          <WasmSizeBadge wasmPromise={wasmPromise} />
+        </Suspense>
       </div>
 
       <div className="mb-8 flex flex-wrap items-center gap-2 text-sm">
@@ -195,24 +295,17 @@ export default async function ContractPage({ params }: Props) {
       )}
 
       <div className="grid grid-cols-1 gap-8 [&>section]:min-w-0">
-        <section>
-          <h2 className="text-lg font-semibold mb-3">Overview</h2>
-          <ContractOverview info={info} wasm={wasm} />
-        </section>
+        <Suspense fallback={<SectionPending title="Overview" />}>
+          <OverviewSection info={info} wasmPromise={wasmPromise} />
+        </Suspense>
 
-        {wasm && (
-          <section>
-            <h2 className="text-lg font-semibold mb-3">WASM size breakdown</h2>
-            <WasmSizeBreakdown size={wasm.size} sections={wasm.sections} />
-          </section>
-        )}
+        <Suspense fallback={<SectionPending title="WASM size breakdown" />}>
+          <WasmSizeSection wasmPromise={wasmPromise} />
+        </Suspense>
 
-        {wasm && wasm.functions.length > 0 && (
-          <section data-print-hide>
-            <h2 className="text-lg font-semibold mb-3">Invoke (simulate)</h2>
-            <InvokeTool contractId={contractId} functions={wasm.functions} types={wasm.types} />
-          </section>
-        )}
+        <Suspense fallback={<SectionPending title="Invoke (simulate)" />}>
+          <InvokeSection contractId={contractId} wasmPromise={wasmPromise} />
+        </Suspense>
 
         <section>
           <SectionHeader
@@ -239,20 +332,14 @@ export default async function ContractPage({ params }: Props) {
           />
         </section>
 
-        <section>
-          <LiveEventLog
+        <Suspense fallback={<SectionPending title="Events" />}>
+          <EventsSection
             contractId={contractId}
-            initialEvents={eventsPage.items}
-            initialNextCursor={eventsPage.nextCursor}
-            initialError={eventsPage.error}
-            limit={EVENT_PAGE_SIZE}
+            eventsPage={eventsPage}
             rpcFallback={rpcFallback}
-            specs={wasm?.events}
-            title="Events"
-            stickyHeader
-            exportCsv
+            wasmPromise={wasmPromise}
           />
-        </section>
+        </Suspense>
       </div>
     </div>
   );
