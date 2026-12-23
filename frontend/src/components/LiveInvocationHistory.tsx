@@ -37,6 +37,13 @@ export default function LiveInvocationHistory({
 }: Props) {
   const [items, setItems] = useState(initialItems);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
+  const [fnQuery, setFnQuery] = useState("");
+
+  const filterQuery = fnQuery.trim();
+  const visibleItems =
+    filterQuery === ""
+      ? items
+      : items.filter((item) => (item.functionName ?? "").toLowerCase().includes(filterQuery.toLowerCase()));
 
   useEffect(() => {
     const id = setInterval(async () => {
@@ -71,7 +78,24 @@ export default function LiveInvocationHistory({
           )}
         </div>
       </div>
-      <InvocationHistory items={items} derivedFromEvents={derivedFromEvents} />
+      {items.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
+          <input
+            type="search"
+            value={fnQuery}
+            onChange={(e) => setFnQuery(e.target.value)}
+            placeholder="Filter by function name"
+            aria-label="Filter invocations by function name"
+            className="flex-1 min-w-[160px] max-w-md bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+          />
+          {filterQuery !== "" && (
+            <span role="status" className="text-xs text-prism-muted">
+              {visibleItems.length} of {items.length} loaded invocations
+            </span>
+          )}
+        </div>
+      )}
+      <InvocationHistory items={visibleItems} derivedFromEvents={derivedFromEvents} filterQuery={filterQuery} />
     </>
   );
 }

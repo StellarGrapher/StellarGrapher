@@ -12,9 +12,11 @@ interface Props {
   items: InvocationHistoryItem[];
   /** True when no indexer is configured, so the items come from recent RPC events. */
   derivedFromEvents: boolean;
+  /** The active function-name filter, trimmed. Empty when no filter is applied. */
+  filterQuery?: string;
 }
 
-export default function InvocationHistory({ items, derivedFromEvents }: Props) {
+export default function InvocationHistory({ items, derivedFromEvents, filterQuery = "" }: Props) {
   const notice = (
     <>
       <p className="text-xs text-prism-muted mb-3">
@@ -30,6 +32,18 @@ export default function InvocationHistory({ items, derivedFromEvents }: Props) {
       )}
     </>
   );
+
+  if (items.length === 0 && filterQuery !== "") {
+    return (
+      <>
+        {notice}
+        <EmptyState icon="search" title="No matching invocations">
+          No loaded invocations have a function name containing &quot;{filterQuery}&quot;. Clear the filter to see
+          all loaded invocations.
+        </EmptyState>
+      </>
+    );
+  }
 
   if (items.length === 0) {
     return (
