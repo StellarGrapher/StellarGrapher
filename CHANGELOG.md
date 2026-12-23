@@ -11,6 +11,9 @@ Unreleased changes live on `main` until a tagged release is cut.
 
 ## [Unreleased]
 
+### Added
+- The contract event topic filter is stored in the URL (`topic`, `anyTopic=1`), so the "Copy link" button shares a filtered view that keeps `network` (#233)
+
 ### Changed
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 - **Breaking:** `/api/contract/[id]/wasm` returns the raw `application/wasm` bytecode; the former JSON moved to `?format=json` (#41)
