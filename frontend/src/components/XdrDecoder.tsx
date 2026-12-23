@@ -3,8 +3,21 @@
 import { useState, useTransition } from "react";
 import { decodeXdrAction } from "@/lib/actions";
 import type { XdrDecodeResult } from "@/lib/xdr";
+import CopyButton from "@/components/CopyButton";
 
 type DecodeState = XdrDecodeResult | { error: string } | null;
+
+/**
+ * The decoded output as plain text, one `Label: value` per line, for pasting
+ * into a ticket or a chat. Mirrors what's on screen, including the partial case.
+ */
+function toPlainText(result: XdrDecodeResult): string {
+  const header = `Type: ${result.type}`;
+  if (result.partial) {
+    return `${header}\nPartially decoded: fields could not be read.`;
+  }
+  return [header, ...result.fields.map((field) => `${field.label}: ${field.value}`)].join("\n");
+}
 
 interface Props {
   /** Blob from the ?input= query param, so a decode can be linked to. */
@@ -94,6 +107,13 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
                   {result.type}
                 </span>
                 <span className="text-xs text-prism-muted">detected type</span>
+                <div className="ml-auto">
+                  <CopyButton
+                    value={toPlainText(result)}
+                    what="decoded output"
+                    text="Copy as text"
+                  />
+                </div>
               </div>
               {result.partial ? (
                 <p className="text-xs text-prism-red">
