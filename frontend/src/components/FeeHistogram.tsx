@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
-import { buildFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
+import { memo, useEffect, useId, useState } from "react";
+import { buildFeeHistogram, summarizeFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
 import { formatNumber } from "@/lib/format";
 import type { RecentFees } from "@/lib/horizon";
 
@@ -25,6 +25,7 @@ function FeeHistogram() {
   const [data, setData] = useState<RecentFees | null>(null);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState<number | null>(null);
+  const summaryId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +63,7 @@ function FeeHistogram() {
     return <p className="text-sm text-prism-muted">No recent transactions to chart.</p>;
   }
   const peak = Math.max(...buckets.map((b) => b.count));
+  const summary = summarizeFeeHistogram(data.fees, buckets);
 
   return (
     <figure className="rounded-xl border border-prism-border bg-prism-surface p-4">
@@ -71,8 +73,17 @@ function FeeHistogram() {
         {failed && " Refresh failed; showing earlier data."}
       </figcaption>
 
-      <p className="mb-1 text-xs text-prism-muted">Peak: {countLabel(peak)}</p>
-      <div className="flex h-48 items-stretch gap-0.5 border-b border-prism-border">
+      {summary && (
+        <p id={summaryId} className="mb-1 text-xs text-prism-muted">
+          {summary}
+        </p>
+      )}
+      <div
+        role="group"
+        aria-label="Fee buckets"
+        aria-describedby={summary ? summaryId : undefined}
+        className="flex h-48 items-stretch gap-0.5 border-b border-prism-border"
+      >
         {buckets.map((b, i) => (
           <button
             key={b.min}

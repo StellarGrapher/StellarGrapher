@@ -20,6 +20,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- The network stats fee histogram has a text summary (median fee, fee range, most common bucket) linked to its bars for screen readers
 - `contracts/showcase-token`, a SEP-41 token for verifying token event indexing (#151)
 - A **Copy link** button in the navbar copies a public link to the current page for the selected network (#206)
 - `npm run prisma:rollback` rolls back indexer database migrations, with a documented procedure (#209)
