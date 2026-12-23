@@ -192,6 +192,12 @@ export default function LiveEventLog({
           </span>
         )}
       </div>
+      {rpcFallback && (
+        <p className="mb-3 text-xs text-prism-muted">
+          No indexer is configured, so these events come from the RPC node. Events only reach back as far as the
+          node&apos;s retention window (about 24h), and older events are not shown.
+        </p>
+      )}
       {filtering && (
         <p className="hidden print:block mb-3 text-xs text-prism-muted">
           Filtered by {anyTopic ? "any topic" : "topic[0]"} containing &quot;{topicQuery.trim()}&quot;:{" "}
