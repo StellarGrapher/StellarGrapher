@@ -51,8 +51,19 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
     }
     const args = fn.inputs.map((input) => ({ value: values[input.name] ?? "", type: input.type }));
     startTransition(async () => {
-      const res = await simulateInvocationAction(contractId, fn.name, args, types);
-      setResult(res);
+      // A transport failure (dropped connection, server restart) rejects the
+      // action instead of returning an error. Letting that throw would reach
+      // the error boundary and unmount this form, losing the typed inputs.
+      // Report it inline so the user can retry with their values intact.
+      try {
+        const res = await simulateInvocationAction(contractId, fn.name, args, types);
+        setResult(res);
+      } catch (err) {
+        setResult({
+          success: false,
+          error: err instanceof Error ? err.message : "Simulation request failed. Your inputs are kept — try again.",
+        });
+      }
     });
   }
 
