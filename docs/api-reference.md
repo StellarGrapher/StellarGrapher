@@ -152,6 +152,21 @@ Without an indexer, a range only searches the RPC node's retention window. A
 time range there searches at most the first 10,000 events in the window, and
 invocations are derived from at most 200 matching events.
 
+## Sorting events and invocations
+
+`/api/contract/[id]/events` and `/api/contract/[id]/invocations` accept `sort`
+and `dir` to reorder the rows within the returned page. Sorting never changes
+which rows a page contains or the `nextCursor`.
+
+| Endpoint      | `sort` allowlist                  |
+| ------------- | --------------------------------- |
+| `events`      | `ledger`, `timestamp`, `topic`    |
+| `invocations` | `ledger`, `timestamp`, `function` |
+
+`dir` is `desc` (default) or `asc` and requires `sort`. Any other `sort` value,
+an unknown `dir`, or a `dir` without `sort` answers `400` with `INVALID_SORT`.
+`format=csv` ignores both parameters.
+
 ## Storage keys
 
 `GET /api/contract/[id]/storage/keys` lists the live storage keys the indexer has
