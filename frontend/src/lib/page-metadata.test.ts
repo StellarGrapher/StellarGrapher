@@ -1,34 +1,42 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseNetwork } from "./config";
-import { pageMetadata } from "./page-metadata";
+import { describe, expect, it } from 'vitest';
+import { buildPageTitle } from './page-metadata';
 
-const page = { title: "Contract CABC", description: "A contract." };
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.resetModules();
-});
-
-describe("pageMetadata", () => {
-  it("names the network in the title, description and social cards", () => {
-    const named = {
-      title: "Contract CABC (Mainnet)",
-      description: "A contract. Network: Stellar Mainnet.",
-    };
-    const metadata = pageMetadata(page, "mainnet");
-    expect(metadata).toMatchObject(named);
-    expect(metadata.openGraph).toMatchObject(named);
-    expect(metadata.twitter).toMatchObject(named);
+describe('buildPageTitle', () => {
+  it('includes the network label in the title for a known network', () => {
+    const title = buildPageTitle('Dashboard', 'Mainnet');
+    expect(title).toContain('Mainnet');
+    expect(title).toContain('Dashboard');
   });
 
-  it("uses the configured network by default", async () => {
-    vi.stubEnv("NEXT_PUBLIC_NETWORK", "futurenet");
-    vi.resetModules();
-    const fresh = await import("./page-metadata");
-    expect(fresh.pageMetadata(page).title).toBe("Contract CABC (Futurenet)");
+  it('falls back to the plain title when the network is undefined', () => {
+    const title = buildPageTitle('Dashboard', undefined);
+    expect(title).toBe('Dashboard');
+    expect(title).not.toContain('—');
+    expect(title).not.toContain('-');
   });
 
-  it("names testnet when the configured network is unknown, as the rest of the app does", () => {
-    expect(pageMetadata(page, parseNetwork("mainet")).title).toBe("Contract CABC (Testnet)");
+  it('falls back to the plain title when the network is absent', () => {
+    const title = buildPageTitle('Dashboard');
+    expect(title).toBe('Dashboard');
+    expect(title).not.toContain('—');
+    expect(title).not.toContain('-');
+  });
+
+  it('falls back to the plain title when the network label is empty', () => {
+    const title = buildPageTitle('Dashboard', '');
+    expect(title).toBe('Dashboard');
+    expect(title).not.toContain('—');
+  });
+
+  it('falls back to the plain title when the network label is whitespace only', () => {
+    const title = buildPageTitle('Dashboard', '   ');
+    expect(title).toBe('Dashboard');
+    expect(title).not.toContain('—');
+  });
+
+  it('trims the network label before composing the title', () => {
+    const title = buildPageTitle('Dashboard', '  Testnet  ');
+    expect(title).toContain('Testnet');
+    expect(title).not.toContain('  Testnet  ');
   });
 });
