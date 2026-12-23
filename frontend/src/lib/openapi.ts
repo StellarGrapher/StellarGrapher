@@ -4,6 +4,8 @@
  * method is missing, so add new endpoints here.
  */
 
+import { MAX_SEARCH_QUERY_LENGTH } from "@/lib/search";
+
 type Schema = Record<string, unknown>;
 
 const string: Schema = { type: "string" };
@@ -348,7 +350,9 @@ const paths = {
     operationId: "search",
     tag: "Search",
     summary: "Categorised search hits",
-    parameters: [queryParam("q", "Search term.", { type: "string", maxLength: 200 }, true)],
+    parameters: [
+      queryParam("q", "Search term.", { type: "string", maxLength: MAX_SEARCH_QUERY_LENGTH }, true),
+    ],
     ok: object({
       contracts: array(ref("SearchHit")),
       transactions: array(ref("SearchHit")),

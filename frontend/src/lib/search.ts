@@ -2,6 +2,9 @@ import type { ContractEvent } from "@/types";
 
 export type SearchKind = "transaction" | "contract" | "account" | "ledger" | "text";
 
+/** Longest trimmed `q` the search API and /search page accept. Longer terms are rejected, never searched. */
+export const MAX_SEARCH_QUERY_LENGTH = 200;
+
 /**
  * What a trimmed, non-empty search query looks like.
  *

@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 import { getAccount, getLedger, getTransaction, HorizonError } from "@/lib/horizon";
 import { getContractInfo, isRpcUnreachableError, searchEvents } from "@/lib/soroban";
-import { classifySearchQuery, groupSearchHits, searchHitsFromEvents } from "@/lib/search";
+import {
+  classifySearchQuery,
+  groupSearchHits,
+  MAX_SEARCH_QUERY_LENGTH,
+  searchHitsFromEvents,
+} from "@/lib/search";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
-const MAX_QUERY_LENGTH = 200;
 const MAX_LEDGER_SEQUENCE = 4_294_967_295;
 const EVENT_SAMPLE = 20;
 
@@ -92,8 +96,8 @@ export const GET = apiRoute(async (req: Request) => {
 
   const query = (new URL(req.url).searchParams.get("q") ?? "").trim();
   if (!query) return apiError(400, "MISSING_PARAMETER", "Missing required query param: q");
-  if (query.length > MAX_QUERY_LENGTH) {
-    return apiError(400, "INVALID_PARAMETER", `q must be at most ${MAX_QUERY_LENGTH} characters`);
+  if (query.length > MAX_SEARCH_QUERY_LENGTH) {
+    return apiError(400, "INVALID_PARAMETER", `q must be at most ${MAX_SEARCH_QUERY_LENGTH} characters`);
   }
 
   try {
