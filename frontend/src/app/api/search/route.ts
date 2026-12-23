@@ -5,11 +5,11 @@ import { classifySearchQuery, groupSearchHits, searchHitsFromEvents } from "@/li
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { MAX_LEDGER_SEQUENCE } from "@/lib/history-range";
 
 export const dynamic = "force-dynamic";
 
 const MAX_QUERY_LENGTH = 200;
-const MAX_LEDGER_SEQUENCE = 4_294_967_295;
 const EVENT_SAMPLE = 20;
 
 interface SearchHit {

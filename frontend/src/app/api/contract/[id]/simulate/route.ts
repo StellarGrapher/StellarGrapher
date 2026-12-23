@@ -5,7 +5,7 @@ import { rateLimitRequest } from "@/lib/rate-limit";
 import { readCappedBody } from "@/lib/request-body";
 import { isValidContractId } from "@/lib/route-params";
 import type { ContractTypeDef } from "@/types";
-import { apiError } from "@/lib/api-error";
+import { apiError, redactProviderError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
@@ -118,7 +118,7 @@ export const POST = apiRoute(async (req: Request, { params }: Params) => {
     const gas = extractGasEstimate(result);
     return NextResponse.json(gas ? { ...result, gas } : result);
   } catch (err) {
-    return apiError(400, "INVALID_ARGUMENTS", err instanceof Error ? err.message : "Invalid arguments");
+    return apiError(400, "INVALID_ARGUMENTS", redactProviderError(err));
   }
 });
 
