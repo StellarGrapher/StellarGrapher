@@ -7,14 +7,17 @@ import { describeContractError } from "@/lib/contract-error";
 import type { SimulationResult } from "@/lib/soroban";
 import { formatNumber } from "@/lib/format";
 import { isOptionalType, validateArg } from "@/lib/arg-validation";
+import type { StellarNetwork } from "@/lib/config";
+import { mainnetInvocationRisks } from "@/lib/invocation-risk";
 
 interface Props {
   contractId: string;
   functions: ContractFunctionSpec[];
   types?: ContractTypeDef[];
+  network?: StellarNetwork;
 }
 
-export default function InvokeTool({ contractId, functions, types = [] }: Props) {
+export default function InvokeTool({ contractId, functions, types = [], network = "testnet" }: Props) {
   const [selected, setSelected] = useState(functions[0]?.name ?? "");
   const fn = functions.find((f) => f.name === selected);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -75,6 +78,7 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
         Simulates the call against current ledger state — read-only, nothing is signed or submitted, no
         funds at risk.
       </p>
+      <MainnetRiskNotice network={network} result={result} />
       <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <select
           value={selected}
@@ -173,6 +177,22 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function MainnetRiskNotice({ network, result }: { network: StellarNetwork; result: SimulationResult | null }) {
+  const risks = mainnetInvocationRisks(network, result);
+  if (!risks) return null;
+
+  return (
+    <div role="note" className="rounded-lg border border-prism-red/30 bg-prism-red/10 p-3 text-xs text-prism-red space-y-1">
+      <p className="font-bold">Before you submit this call on mainnet</p>
+      <ul className="list-disc pl-4 space-y-1">
+        {risks.map((risk) => (
+          <li key={risk}>{risk}</li>
+        ))}
+      </ul>
     </div>
   );
 }

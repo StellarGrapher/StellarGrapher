@@ -20,6 +20,8 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- On mainnet, the contract simulator explains the fee and state-change risk of submitting the call (#205)
+- Backing up and restoring the indexer's Postgres database is documented (#208)
 - `contracts/showcase-token`, a SEP-41 token for verifying token event indexing (#151)
 - A **Copy link** button in the navbar copies a public link to the current page for the selected network (#206)
 - `npm run prisma:rollback` rolls back indexer database migrations, with a documented procedure (#209)
