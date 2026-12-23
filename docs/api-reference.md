@@ -87,6 +87,8 @@ which nginx honours.
 `{ items, nextCursor }`, newest first, and also take `limit` (default 25, at most
 100), `cursor` and the [range filters](#filtering-events-and-invocations).
 `events`, `invocations` and `storageChanges` need a `contractId` or `txHash`.
+The `type` and `topic` filters on `events` must not be blank and are at most 128
+characters; otherwise the answer is `200` with an `INVALID_PARAMETER` error.
 
 ```sh
 curl http://localhost:3000/graphql -H 'Content-Type: application/json' -d '{
