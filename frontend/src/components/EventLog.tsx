@@ -5,12 +5,16 @@ import { labelEventData, labelEventTopics, matchEventSpec } from "@/lib/event-sp
 import RelativeTime from "@/components/RelativeTime";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
+import RetryButton from "@/components/RetryButton";
 
 interface Props {
   events: ContractEvent[];
   specs?: ContractEventSpec[];
   /** Set when the lookup failed; distinct from a successful, empty result. */
   error?: string | null;
+  /** Re-runs the failed lookup. Shows a Retry button alongside the error when set. */
+  onRetry?: () => void;
+  retrying?: boolean;
 }
 
 const DEPLOY_DOCS_URL =
@@ -47,12 +51,19 @@ function linkifyAddresses(text: string): React.ReactNode {
   return parts.length > 0 ? parts : text;
 }
 
-export default function EventLog({ events, specs = [], error = null }: Props) {
+export default function EventLog({ events, specs = [], error = null, onRetry, retrying = false }: Props) {
   if (error) {
-    return (
+    const message = (
       <ErrorState>
         Couldn&apos;t load events from the RPC node. {error}
       </ErrorState>
+    );
+    if (!onRetry) return message;
+    return (
+      <div className="space-y-2">
+        {message}
+        <RetryButton onRetry={onRetry} retrying={retrying} />
+      </div>
     );
   }
 

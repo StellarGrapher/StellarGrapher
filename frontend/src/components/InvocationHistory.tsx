@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { InvocationHistoryItem } from "@/types";
 import { shortHash } from "@/lib/format";
 import EmptyState from "@/components/EmptyState";
+import ErrorState from "@/components/ErrorState";
 import RelativeTime from "@/components/RelativeTime";
+import RetryButton from "@/components/RetryButton";
 import Term from "@/components/Term";
 
 const INVOKE_DOCS_URL =
@@ -12,9 +14,20 @@ interface Props {
   items: InvocationHistoryItem[];
   /** True when no indexer is configured, so the items come from recent RPC events. */
   derivedFromEvents: boolean;
+  /** Set when the latest lookup failed. Items already loaded stay visible beneath it. */
+  error?: string | null;
+  onRetry?: () => void;
+  retrying?: boolean;
 }
 
-export default function InvocationHistory({ items, derivedFromEvents }: Props) {
+export default function InvocationHistory({ items, derivedFromEvents, error = null, onRetry, retrying = false }: Props) {
+  const errorBlock = error ? (
+    <div role="alert" className="mb-3 space-y-2">
+      <ErrorState>Couldn&apos;t load invocations. {error}</ErrorState>
+      {onRetry && <RetryButton onRetry={onRetry} retrying={retrying} />}
+    </div>
+  ) : null;
+
   const notice = (
     <>
       <p className="text-xs text-prism-muted mb-3">
@@ -35,14 +48,18 @@ export default function InvocationHistory({ items, derivedFromEvents }: Props) {
     return (
       <>
         {notice}
-        <EmptyState
-          icon="invocations"
-          title="No invocation history"
-          action={{ label: "Invoke a contract", href: INVOKE_DOCS_URL }}
-        >
-          No recent invocations found. This contract may not emit events (invocation history is derived from
-          them), or its recent activity may be outside the RPC node&apos;s retention window.
-        </EmptyState>
+        {error ? (
+          errorBlock
+        ) : (
+          <EmptyState
+            icon="invocations"
+            title="No invocation history"
+            action={{ label: "Invoke a contract", href: INVOKE_DOCS_URL }}
+          >
+            No recent invocations found. This contract may not emit events (invocation history is derived from
+            them), or its recent activity may be outside the RPC node&apos;s retention window.
+          </EmptyState>
+        )}
       </>
     );
   }
@@ -50,6 +67,7 @@ export default function InvocationHistory({ items, derivedFromEvents }: Props) {
   return (
     <>
       {notice}
+      {errorBlock}
       <div className="space-y-2">
         {items.map((item) => (
           <Link

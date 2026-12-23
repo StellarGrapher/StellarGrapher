@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import InvocationHistory from "./InvocationHistory";
 import SectionHeader from "./SectionHeader";
 import { INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import type { InvocationHistoryItem } from "@/types";
 
 interface Props {
@@ -37,21 +38,36 @@ export default function LiveInvocationHistory({
 }: Props) {
   const [items, setItems] = useState(initialItems);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
+  const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+
+  // Failures keep the last good items on screen and surface a Retry for this panel only.
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/contract/${contractId}/invocations`);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
+        return;
+      }
+      setItems(data.invocations);
+      setNextCursor(data.nextCursor ?? null);
+      setError(null);
+    } catch {
+      setError("The invocations API could not be reached.");
+    }
+  }, [contractId]);
 
   useEffect(() => {
-    const id = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/contract/${contractId}/invocations`);
-        if (!res.ok) return;
-        const data = await res.json();
-        setItems(data.invocations);
-        setNextCursor(data.nextCursor ?? null);
-      } catch {
-        // keep showing the last good data
-      }
-    }, intervalMs);
+    const id = setInterval(load, intervalMs);
     return () => clearInterval(id);
-  }, [contractId, intervalMs]);
+  }, [load, intervalMs]);
+
+  async function retry() {
+    setRetrying(true);
+    await load();
+    setRetrying(false);
+  }
 
   return (
     <>
@@ -71,7 +87,13 @@ export default function LiveInvocationHistory({
           )}
         </div>
       </div>
-      <InvocationHistory items={items} derivedFromEvents={derivedFromEvents} />
+      <InvocationHistory
+        items={items}
+        derivedFromEvents={derivedFromEvents}
+        error={error}
+        onRetry={retry}
+        retrying={retrying}
+      />
     </>
   );
 }
