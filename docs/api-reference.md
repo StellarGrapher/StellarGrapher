@@ -35,7 +35,9 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 
 Paginated endpoints accept `?limit=` and `?cursor=` query parameters; see
 [ADR 0001](../adr/0001-cursor-based-pagination.md) for why pagination is
-cursor-based rather than offset-based.
+cursor-based rather than offset-based. `limit` is clamped to `1` and
+`API_MAX_PAGE_SIZE` (100 by default). Malformed positive-integer configuration
+is rejected instead of silently returning unbounded pages.
 
 ## Contract events
 
@@ -361,7 +363,9 @@ Match on `code`; the wording of `message` may change.
 | `EVENTS_UNAVAILABLE`      | 410    | Neither the RPC node nor the indexer has the transaction's events. |
 | `PAYLOAD_TOO_LARGE`       | 413    | The request body is over the size limit.                       |
 | `RATE_LIMITED`            | 429    | Over the rate limit; `details.retryAfter` is in seconds.       |
+| `REQUEST_CANCELLED`       | 499    | The client disconnected before the response completed.           |
 | `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
+| `DATABASE_TIMEOUT`        | 504    | A configured Postgres query exceeded its time limit.             |
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer.                              |
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer (`503` from account contracts). |
 | `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |

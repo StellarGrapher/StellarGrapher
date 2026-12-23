@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useState } from "react";
-import { buildFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
+import { buildFeeHistogram, describeFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
 import { formatNumber } from "@/lib/format";
 import type { RecentFees } from "@/lib/horizon";
 
@@ -62,14 +62,19 @@ function FeeHistogram() {
     return <p className="text-sm text-prism-muted">No recent transactions to chart.</p>;
   }
   const peak = Math.max(...buckets.map((b) => b.count));
+  const description = describeFeeHistogram(data.fees, buckets, data.firstLedger, data.latestLedger);
 
   return (
-    <figure className="rounded-xl border border-prism-border bg-prism-surface p-4">
-      <figcaption className="mb-4 text-xs text-prism-muted">
+    <figure
+      className="rounded-xl border border-prism-border bg-prism-surface p-4"
+      aria-describedby="fee-histogram-description"
+    >
+      <figcaption id="fee-histogram-description" className="mb-4 text-xs text-prism-muted">
         Fee charged per transaction, last {countLabel(data.fees.length)} (ledgers {data.firstLedger}–
         {data.latestLedger}). Bucket widths grow with the fee.
         {failed && " Refresh failed; showing earlier data."}
       </figcaption>
+      <p className="sr-only">{description}</p>
 
       <p className="mb-1 text-xs text-prism-muted">Peak: {countLabel(peak)}</p>
       <div className="flex h-48 items-stretch gap-0.5 border-b border-prism-border">

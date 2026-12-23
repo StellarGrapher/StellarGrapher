@@ -88,6 +88,7 @@ function operation(op: Operation) {
     ...op.errors,
     429: "`RATE_LIMITED`",
     500: "`INTERNAL_ERROR`",
+    504: "`DATABASE_TIMEOUT`",
   };
   const ok = jsonResponse("Success", op.ok);
   const responses: Record<string, object> = {

@@ -18,6 +18,7 @@ import {
   queryIndexedStorageChanges,
 } from "./indexed-db";
 import { logger } from "./logger";
+import { isDatabaseTimeoutError } from "./indexed-db";
 import { isValidContractId, isValidTxHash } from "./route-params";
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -243,6 +244,13 @@ const rootValue = {
 function maskError(error: GraphQLError): GraphQLError {
   if (!error.originalError || error.originalError instanceof GraphQLError) return error;
   logger.error("[graphql] resolver failed", error.originalError);
+  if (isDatabaseTimeoutError(error.originalError)) {
+    return new GraphQLError("Database query timed out", {
+      nodes: error.nodes,
+      path: error.path,
+      extensions: { code: "DATABASE_TIMEOUT" },
+    });
+  }
   return new GraphQLError("Internal server error", {
     nodes: error.nodes,
     path: error.path,
