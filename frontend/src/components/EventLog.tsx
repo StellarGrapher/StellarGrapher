@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { shortHash } from "@/lib/format";
@@ -5,6 +7,7 @@ import { labelEventData, labelEventTopics, matchEventSpec } from "@/lib/event-sp
 import RelativeTime from "@/components/RelativeTime";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
+import { handleListArrowKeys } from "@/lib/list-keyboard-nav";
 
 interface Props {
   events: ContractEvent[];
@@ -69,14 +72,19 @@ export default function EventLog({ events, specs = [], error = null }: Props) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" onKeyDown={handleListArrowKeys}>
       {events.map((e) => {
         const spec = matchEventSpec(e.topic, specs);
         const labelled = spec ? labelEventTopics(e.topic, spec) : [];
         const data = spec ? labelEventData(e.value, spec) : null;
 
         return (
-          <div key={e.id} className="rounded-lg border border-prism-border bg-prism-surface p-4">
+          <div
+            key={e.id}
+            data-nav-item=""
+            tabIndex={-1}
+            className="rounded-lg border border-prism-border bg-prism-surface p-4 outline-none focus-visible:ring-2 focus-visible:ring-prism-accent"
+          >
             <div className="flex justify-between mb-2 gap-3">
               <div className="flex items-center gap-2 flex-wrap min-w-0">
                 {spec ? (
