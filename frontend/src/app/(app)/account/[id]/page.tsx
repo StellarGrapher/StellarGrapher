@@ -3,6 +3,7 @@ import { getAccount, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
 import ContractCard from "@/components/ContractCard";
 import DetailRow from "@/components/DetailRow";
+import DataSourceNote from "@/components/DataSourceNote";
 import SectionHeader from "@/components/SectionHeader";
 import { balanceLabel, formatNumber, shortHash } from "@/lib/format";
 import { getIndexedAccountContracts } from "@/lib/indexed-db";
@@ -31,6 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function AccountPage({ params }: Props) {
+  const fetchedAt = new Date().toISOString();
   let account;
   try {
     account = await getAccount(params.id);
@@ -102,6 +104,7 @@ export default async function AccountPage({ params }: Props) {
       )}
 
       <h2 className="text-lg font-semibold mb-3">Balances</h2>
+      <DataSourceNote source="horizon" fetchedAt={fetchedAt} />
       <div className="rounded-xl border border-prism-border overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-prism-surface border-b border-prism-border">

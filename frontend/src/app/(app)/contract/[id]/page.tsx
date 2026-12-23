@@ -9,6 +9,7 @@ import InvokeTool from "@/components/InvokeTool";
 import LiveEventLog from "@/components/LiveEventLog";
 import CopyButton from "@/components/CopyButton";
 import Term from "@/components/Term";
+import DataSourceNote from "@/components/DataSourceNote";
 import SectionHeader from "@/components/SectionHeader";
 import Breadcrumb from "@/components/Breadcrumb";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -103,6 +104,7 @@ function TtlBadge({ ttl }: { ttl: number | null | undefined }) {
 export default async function ContractPage({ params }: Props) {
   const contractId = params.id;
   const rpcUrl = process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? "";
+  const fetchedAt = new Date().toISOString();
 
   let info: Awaited<ReturnType<typeof getContractInfo>> = null;
   let rpcError: unknown = null;
@@ -197,6 +199,7 @@ export default async function ContractPage({ params }: Props) {
       <div className="grid grid-cols-1 gap-8 [&>section]:min-w-0">
         <section>
           <h2 className="text-lg font-semibold mb-3">Overview</h2>
+          {info && <DataSourceNote source="rpc" fetchedAt={fetchedAt} />}
           <ContractOverview info={info} wasm={wasm} />
         </section>
 
@@ -219,6 +222,7 @@ export default async function ContractPage({ params }: Props) {
             title="Storage"
             count={storageCount}
           />
+          <DataSourceNote source={fullStorage.length > 0 ? "indexer" : "rpc"} fetchedAt={fetchedAt} />
           <ContractStorageView
             contractId={contractId}
             instanceStorage={info?.instanceStorage ?? []}
