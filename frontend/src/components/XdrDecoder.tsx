@@ -89,11 +89,20 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
             <p className="text-prism-red text-sm">{result.error}</p>
           ) : (
             <div className="rounded-xl border border-prism-border bg-prism-surface p-5">
-              <div className="flex items-center gap-3 mb-4">
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-prism-green/20 text-prism-green">
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                <span
+                  className={`font-mono text-xs font-bold px-2 py-0.5 rounded ${
+                    result.partial ? "bg-prism-red/20 text-prism-red" : "bg-prism-green/20 text-prism-green"
+                  }`}
+                >
                   {result.type}
                 </span>
                 <span className="text-xs text-prism-muted">detected type</span>
+                {result.partial && (
+                  <span className="text-xs font-medium px-2 py-0.5 rounded border border-prism-red text-prism-red">
+                    Partial
+                  </span>
+                )}
               </div>
               {result.partial ? (
                 <p className="text-xs text-prism-red">
