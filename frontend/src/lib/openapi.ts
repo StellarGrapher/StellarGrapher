@@ -119,6 +119,45 @@ const badId = "Invalid contract ID format";
 const csv = { "text/csv": { schema: string } };
 
 const paths = {
+  "/api/health": {
+    get: {
+      operationId: "getHealth",
+      tags: ["System"],
+      summary: "Dependency health and Prism version",
+      responses: {
+        200: jsonResponse("All required dependencies are healthy", object({
+          status: oneOfStrings("ok", "degraded"),
+          components: object({
+            rpc: oneOfStrings("ok", "down", "not_configured"),
+            horizon: oneOfStrings("ok", "down", "not_configured"),
+            db: oneOfStrings("ok", "down", "not_configured"),
+          }),
+          summary: object({
+            total: integer,
+            ok: integer,
+            down: integer,
+            not_configured: integer,
+          }),
+          version: string,
+        })),
+        503: jsonResponse("One or more required dependencies are down", object({
+          status: oneOfStrings("ok", "degraded"),
+          components: object({
+            rpc: oneOfStrings("ok", "down", "not_configured"),
+            horizon: oneOfStrings("ok", "down", "not_configured"),
+            db: oneOfStrings("ok", "down", "not_configured"),
+          }),
+          summary: object({
+            total: integer,
+            ok: integer,
+            down: integer,
+            not_configured: integer,
+          }),
+          version: string,
+        })),
+      },
+    },
+  },
   "/api/ledger/{seq}": get({
     operationId: "getLedger",
     tag: "Ledgers",

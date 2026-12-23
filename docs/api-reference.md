@@ -198,12 +198,18 @@ Postgres database. It answers `200` when `status` is `ok` and `503` when it is
 `degraded`, with the same body either way:
 
 ```json
-{ "status": "ok", "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" } }
+{
+  "status": "ok",
+  "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" },
+  "summary": { "total": 3, "ok": 2, "down": 0, "not_configured": 1 },
+  "version": "0.1.0"
+}
 ```
 
 A component is `ok`, `down` (failed or took over 3 seconds) or, for `db` without
 a `DATABASE_URL`, `not_configured`, which doesn't degrade the status. Results are
-reused for 5 seconds, and the endpoint isn't rate-limited.
+cached for 5 seconds. `summary` counts all three dependencies by status, and
+`version` identifies the running Prism release. The endpoint isn't rate-limited.
 
 ## Simulation
 
