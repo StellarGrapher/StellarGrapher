@@ -175,7 +175,7 @@ export default function LiveEventLog({
           onChange={(e) => updateFilter(e.target.value, anyTopic)}
           placeholder={anyTopic ? "Filter by any topic" : "Filter by topic[0]"}
           aria-label="Filter events by topic"
-          className="flex-1 min-w-[160px] max-w-md bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+          className="flex-1 min-w-[160px] max-w-md bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono focus:border-prism-accent"
         />
         <label className="flex items-center gap-1.5 text-xs text-prism-muted">
           <input

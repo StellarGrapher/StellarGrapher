@@ -32,7 +32,7 @@ export function NetworkSelector({ current }: NetworkSelectorProps) {
       aria-label="Select Stellar network"
       value={current}
       onChange={handleChange}
-      className="text-xs font-mono bg-transparent border border-prism-border rounded px-1.5 py-0.5 text-prism-muted hover:text-prism-strong focus:outline-none cursor-pointer"
+      className="text-xs font-mono bg-transparent border border-prism-border rounded px-1.5 py-0.5 text-prism-muted hover:text-prism-strong cursor-pointer"
     >
       {NETWORKS.map((network) => (
         <option key={network} value={network}>

@@ -70,7 +70,7 @@ export default function StorageLookup({ contractId }: Props) {
             value={kind}
             aria-label="Storage key type"
             onChange={(e) => handleKindChange(e.target.value as StorageKeyKind)}
-            className="bg-prism-bg border border-prism-border rounded-lg px-2 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+            className="bg-prism-bg border border-prism-border rounded-lg px-2 py-2 text-xs font-mono focus:border-prism-accent"
           >
             <option value="symbol">Symbol</option>
             <option value="string">String</option>
@@ -81,7 +81,7 @@ export default function StorageLookup({ contractId }: Props) {
             value={durability}
             aria-label="Storage durability"
             onChange={(e) => setDurability(e.target.value as "persistent" | "temporary")}
-            className="bg-prism-bg border border-prism-border rounded-lg px-2 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+            className="bg-prism-bg border border-prism-border rounded-lg px-2 py-2 text-xs font-mono focus:border-prism-accent"
           >
             <option value="persistent">Persistent</option>
             <option value="temporary">Temporary</option>
@@ -92,7 +92,7 @@ export default function StorageLookup({ contractId }: Props) {
               aria-label="Storage key"
               onChange={(e) => handleKeyChange(e.target.value)}
               placeholder="key"
-              className="w-full bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+              className="w-full bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono focus:border-prism-accent"
             />
           </div>
           <button

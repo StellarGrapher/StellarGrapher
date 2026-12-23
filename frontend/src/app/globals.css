@@ -45,3 +45,10 @@ body {
 code, pre, .mono {
   font-family: "JetBrains Mono", monospace;
 }
+
+/* One keyboard focus indicator for every interactive control, using the accent
+   token so it reads in both themes. :focus-visible keeps it off mouse clicks. */
+:focus-visible {
+  outline: 2px solid rgb(var(--prism-accent));
+  outline-offset: 2px;
+}

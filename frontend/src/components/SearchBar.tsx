@@ -152,7 +152,7 @@ export default function SearchBar({ initialValue = "" }: Props) {
           onBlur={close}
           onKeyDown={handleKeyDown}
           placeholder="Search tx, contract, account, ledger — press / to focus"
-          className="w-full bg-prism-bg border border-prism-border rounded-lg px-4 py-2 text-sm outline-none focus:border-prism-accent font-mono placeholder:font-sans placeholder:text-prism-muted"
+          className="w-full bg-prism-bg border border-prism-border rounded-lg px-4 py-2 text-sm focus:border-prism-accent font-mono placeholder:font-sans placeholder:text-prism-muted"
         />
         {expanded && (
           <div

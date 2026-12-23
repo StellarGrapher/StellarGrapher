@@ -63,7 +63,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
           spellCheck={false}
           rows={6}
           placeholder="AAAAAgAAAAA…"
-          className="w-full bg-prism-surface border border-prism-border rounded-xl px-3 py-3 text-xs font-mono outline-none focus:border-prism-accent resize-y break-all"
+          className="w-full bg-prism-surface border border-prism-border rounded-xl px-3 py-3 text-xs font-mono focus:border-prism-accent resize-y break-all"
         />
         <div className="flex gap-2 mt-3">
           <button
