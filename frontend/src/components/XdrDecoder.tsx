@@ -58,6 +58,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
     <div>
       <form onSubmit={handleSubmit}>
         <textarea
+          aria-label="XDR to decode"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           spellCheck={false}

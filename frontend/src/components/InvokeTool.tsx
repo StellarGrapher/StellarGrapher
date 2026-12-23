@@ -77,6 +77,7 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
       </p>
       <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <select
+          aria-label="Contract function"
           value={selected}
           onChange={(e) => handleSelect(e.target.value)}
           className="w-full bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-sm font-mono outline-none focus:border-prism-accent"
