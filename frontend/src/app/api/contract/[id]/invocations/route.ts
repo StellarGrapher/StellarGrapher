@@ -231,11 +231,17 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
         };
         const av = getValue(a);
         const bv = getValue(b);
-        const comparison =
+        const primary =
           typeof av === "number" && typeof bv === "number"
             ? av - bv
             : String(av).localeCompare(String(bv));
-        return sort.direction === "asc" ? comparison : -comparison;
+        const tieBreaker =
+          primary !== 0
+            ? primary
+            : a.ledger !== b.ledger
+              ? a.ledger - b.ledger
+              : a.txHash.localeCompare(b.txHash);
+        return sort.direction === "asc" ? tieBreaker : -tieBreaker;
       })
     : items;
 

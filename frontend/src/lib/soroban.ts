@@ -520,7 +520,7 @@ async function getInvocationHistoryFromRpc(
 
   return items
     .filter((i): i is InvocationHistoryItem => i !== null)
-    .sort((a, b) => b.ledger - a.ledger);
+    .sort((a, b) => (b.ledger !== a.ledger ? b.ledger - a.ledger : b.txHash.localeCompare(a.txHash)));
 }
 
 /** Resolve a transaction's decoded return value, preferring the indexer's stored copy. */
