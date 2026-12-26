@@ -6,6 +6,7 @@ import EmptyState from "@/components/EmptyState";
 import { resolveSearchRoute } from "@/lib/search";
 import { searchEvents, getContractTtls } from "@/lib/soroban";
 import { isIndexerConfigured } from "@/lib/indexed-db";
+import { getNetworkContext } from "@/lib/network";
 
 interface Props { searchParams: { q?: string } }
 
@@ -21,6 +22,9 @@ export default async function SearchPage({ searchParams }: Props) {
   const events = query ? await searchEvents(query) : [];
   const contractIds = Array.from(new Set(events.map((e) => e.contractId)));
   const ttls = await getContractTtls(contractIds);
+  const network = await getNetworkContext();
+  const networkLabel = network?.name?.trim() || null;
+  const indexed = isIndexerConfigured();
 
   return (
     <div>
@@ -49,10 +53,14 @@ export default async function SearchPage({ searchParams }: Props) {
             title={`No match for "${query}"`}
             action={{ label: "Browse the explorer", href: "/explorer" }}
           >
-            Try a transaction hash, a contract ID (starts with C), an account address (starts with G)
-            {isIndexerConfigured()
-              ? ", a ledger sequence number, or a word from an event topic or value."
-              : ", or a ledger sequence number."}
+            <p className="break-words">
+              {networkLabel
+                ? `No results on ${networkLabel}.`
+                : "No results on the currently selected network."}{" "}
+              Try a ledger sequence number, a transaction hash, a contract ID (starts with C), or an
+              account address (starts with G)
+              {indexed ? ", or a word from an event topic or value." : "."}
+            </p>
           </EmptyState>
         </div>
       )}
