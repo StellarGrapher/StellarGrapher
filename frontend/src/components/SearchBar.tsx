@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./NetworkLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -11,6 +11,7 @@ import {
   type SearchHit,
 } from "@/lib/search";
 import { shortHash } from "@/lib/format";
+import { useNetworkHref } from "@/hooks/useNetworkHref";
 
 interface Props { initialValue?: string }
 
@@ -30,6 +31,7 @@ export default function SearchBar({ initialValue = "" }: Props) {
   /** The last suggestions fetched, kept with their query so stale ones are never shown. */
   const [fetched, setFetched] = useState<{ query: string; hits: SearchHit[] } | null>(null);
   const router = useRouter();
+  const networkHref = useNetworkHref();
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
@@ -90,7 +92,7 @@ export default function SearchBar({ initialValue = "" }: Props) {
     const route = resolveSearchRoute(query);
     if (!route) return;
     close();
-    router.push(route);
+    router.push(networkHref(route));
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -110,7 +112,7 @@ export default function SearchBar({ initialValue = "" }: Props) {
     } else if (e.key === "Enter" && expanded && options[activeIndex]) {
       e.preventDefault();
       close();
-      router.push(options[activeIndex]);
+      router.push(networkHref(options[activeIndex]));
     }
   }
 

@@ -4,7 +4,11 @@ import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
-/** 200 when every configured component answers, 503 otherwise, with the same body shape. */
+/**
+ * The readiness report under its original path; new setups should probe
+ * /api/health/ready and /api/health/live. 200 when every configured component
+ * answers, 503 otherwise, with the same body shape.
+ */
 export const GET = apiRoute(async () => {
   const report = await getHealthReport();
   return NextResponse.json(report, {
