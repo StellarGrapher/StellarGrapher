@@ -1,3 +1,5 @@
+import { formatNumber } from "@/lib/format";
+
 export const FEE_BUCKET_COUNT = 10;
 
 export interface FeeBucket {

@@ -28,6 +28,7 @@ function FeeHistogram() {
   const [data, setData] = useState<RecentFees | null>(null);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState<number | null>(null);
+  const summaryId = useId();
 
   const load = useCallback(async () => {
     try {
@@ -96,8 +97,17 @@ function FeeHistogram() {
       </figcaption>
       <p className="sr-only">{description}</p>
 
-      <p className="mb-1 text-xs text-prism-muted">Peak: {countLabel(peak)}</p>
-      <div className="flex h-48 items-stretch gap-0.5 border-b border-prism-border">
+      {summary && (
+        <p id={summaryId} className="mb-1 text-xs text-prism-muted">
+          {summary}
+        </p>
+      )}
+      <div
+        role="group"
+        aria-label="Fee buckets"
+        aria-describedby={summary ? summaryId : undefined}
+        className="flex h-48 items-stretch gap-0.5 border-b border-prism-border"
+      >
         {buckets.map((b, i) => (
           <button
             key={b.min}
