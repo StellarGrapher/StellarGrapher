@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import EventLog from "./EventLog";
 import SectionHeader from "./SectionHeader";
 import EmptyState from "./EmptyState";
+import RefreshButton from "./RefreshButton";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { filterEventsByTopic } from "@/lib/event-filter";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { apiErrorMessage } from "@/lib/api-error-message";
+
+/** Polling interval while the event stream is unsupported or down. */
+const STREAM_FALLBACK_POLL_MS = 6_000;
+/** Delay before reopening a stream the browser has given up on. */
+const STREAM_RETRY_MS = 15_000;
 
 interface Props {
   contractId: string;
@@ -21,6 +28,7 @@ interface Props {
   /** Event declarations from the contract spec, used to name and label events. */
   specs?: ContractEventSpec[];
   title: string;
+  /** Polling interval when there is no indexer to stream from. */
   intervalMs?: number;
   stickyHeader?: boolean;
   exportCsv?: boolean;
@@ -42,13 +50,21 @@ export default function LiveEventLog({
   const [events, setEvents] = useState(initialEvents);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
   const [error, setError] = useState<string | null>(initialError);
+  const [streaming, setStreaming] = useState(false);
 
   const [topicQuery, setTopicQuery] = useState("");
   const [anyTopic, setAnyTopic] = useState(false);
   const filterKey = `prism:event-filter:${contractId}`;
 
-  // The filter is kept in sessionStorage so it survives moving between views.
+  // A filter in the URL (`topic`, `anyTopic`) wins so a copied link reproduces it.
+  // Otherwise the filter is kept in sessionStorage so it survives moving between views.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("topic") || params.has("anyTopic")) {
+      setTopicQuery(params.get("topic") ?? "");
+      setAnyTopic(params.get("anyTopic") === "1");
+      return;
+    }
     let saved: { query?: unknown; anyTopic?: unknown } | null = null;
     try {
       saved = JSON.parse(window.sessionStorage.getItem(filterKey) ?? "null");
@@ -67,29 +83,89 @@ export default function LiveEventLog({
     } catch {
       // The filter still applies; it just won't persist.
     }
+    // replaceState rather than a router navigation: the list is already on screen,
+    // and re-rendering the page would just make the input flicker. Other params
+    // (such as `network`) are kept so the copied link still names its network.
+    const url = new URL(window.location.href);
+    const trimmed = query.trim();
+    if (trimmed) url.searchParams.set("topic", trimmed);
+    else url.searchParams.delete("topic");
+    if (matchAny) url.searchParams.set("anyTopic", "1");
+    else url.searchParams.delete("anyTopic");
+    window.history.replaceState(null, "", url);
   }
 
   const filtering = topicQuery.trim() !== "";
   const visibleEvents = filterEventsByTopic(events, topicQuery, anyTopic);
 
+  // Events are streamed from the indexer, and polled whenever no stream is open.
   useEffect(() => {
-    const id = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
-          return;
+    let source: EventSource | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function startPolling(everyMs: number) {
+      if (pollTimer !== undefined) return;
+      const timer = setInterval(async () => {
+        // A response that lands after polling stopped could be older than the stream's data.
+        const stale = () => pollTimer !== timer;
+        try {
+          const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
+          const data = await res.json();
+          if (stale()) return;
+          if (!res.ok || data.error) {
+            setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
+            return;
+          }
+          setEvents(data.events);
+          setNextCursor(data.nextCursor ?? null);
+          setError(null);
+        } catch {
+          if (!stale()) setError("The events API could not be reached.");
         }
+      }, everyMs);
+      pollTimer = timer;
+    }
+
+    function stopPolling() {
+      clearInterval(pollTimer);
+      pollTimer = undefined;
+    }
+
+    function connect() {
+      const stream = new EventSource(`/api/contract/${contractId}/events/stream`);
+      source = stream;
+      stream.onopen = () => {
+        stopPolling();
+        setStreaming(true);
+      };
+      stream.addEventListener("events", (message) => {
+        const data = JSON.parse((message as MessageEvent<string>).data);
         setEvents(data.events);
         setNextCursor(data.nextCursor ?? null);
         setError(null);
-      } catch {
-        setError("The events API could not be reached.");
-      }
-    }, intervalMs);
-    return () => clearInterval(id);
-  }, [contractId, intervalMs, limit]);
+      });
+      stream.onerror = () => {
+        setStreaming(false);
+        startPolling(STREAM_FALLBACK_POLL_MS);
+        // The browser retries dropped connections itself, but not error responses.
+        if (stream.readyState === EventSource.CLOSED) {
+          retryTimer = setTimeout(connect, STREAM_RETRY_MS);
+        }
+      };
+    }
+
+    if (rpcFallback) startPolling(intervalMs);
+    else if (typeof EventSource === "undefined") startPolling(STREAM_FALLBACK_POLL_MS);
+    else connect();
+
+    return () => {
+      source?.close();
+      clearTimeout(retryTimer);
+      stopPolling();
+      setStreaming(false);
+    };
+  }, [contractId, intervalMs, limit, rpcFallback]);
 
   return (
     <>
@@ -102,14 +178,17 @@ export default function LiveEventLog({
             live
           />
         </div>
-        {exportCsv && (
-          <a
-            href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
-            className="text-sm text-prism-accent hover:underline print:hidden"
-          >
-            Export CSV
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <RefreshButton what="events" refreshing={refreshing} onRefresh={refresh} />
+          {exportCsv && (
+            <a
+              href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
+              className="text-sm text-prism-accent hover:underline print:hidden"
+            >
+              Export CSV
+            </a>
+          )}
+        </div>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
         <input
@@ -128,12 +207,28 @@ export default function LiveEventLog({
           />
           Match any topic
         </label>
+        <span className="text-xs text-prism-muted">{streaming ? "Live stream" : "Polling"}</span>
         {filtering && !error && (
           <span role="status" className="text-xs text-prism-muted">
             {visibleEvents.length} of {events.length} loaded events
           </span>
         )}
+        {filtering && (
+          <button
+            type="button"
+            onClick={() => updateFilter("", false)}
+            className="text-xs text-prism-accent hover:underline print:hidden"
+          >
+            Clear filter
+          </button>
+        )}
       </div>
+      {rpcFallback && (
+        <p className="mb-3 text-xs text-prism-muted">
+          No indexer is configured, so these events come from the RPC node. Events only reach back as far as the
+          node&apos;s retention window (about 24h), and older events are not shown.
+        </p>
+      )}
       {filtering && (
         <p className="hidden print:block mb-3 text-xs text-prism-muted">
           Filtered by {anyTopic ? "any topic" : "topic[0]"} containing &quot;{topicQuery.trim()}&quot;:{" "}

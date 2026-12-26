@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 import type { TransactionRecord } from "@/types";
 import { shortHash, formatFee } from "@/lib/format";
 import RelativeTime from "@/components/RelativeTime";

@@ -1201,6 +1201,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "prism-showcase-token"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"

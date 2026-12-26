@@ -4,12 +4,14 @@ Soroban contracts that give the explorer something real to inspect.
 
 `showcase/` deliberately uses every storage durability, all three event data
 formats, varied ABI values, authorization, and a predictable contract error.
+`showcase-token/` is a SEP-41 token for verifying the indexer's token events.
 
 ## Contracts
 
 | Crate | What it exercises |
 | --- | --- |
 | [`showcase`](./showcase) | Instance, persistent, and temporary storage; typed map, vec, and single-value events; compound ABI values; and a deliberate error. |
+| [`showcase-token`](./showcase-token) | The SEP-41 token interface and its `transfer`, `mint`, `burn`, and `approve` events. |
 
 ### What `showcase` exercises
 
@@ -90,6 +92,35 @@ in the topic list. `AmountsTallied` uses `vec` (positional) data and
 | `SessionStarted` | `who: Address` | `expires_at: u32` (map) | `start_session` |
 | `AmountsTallied` | *(none)* | `[count: u32, total: i128]` (vec) | `tally` |
 | `CounterValue` | *(none)* | `counter: u32` (single-value) | `bump` |
+
+## Showcase token reference
+
+`contracts/showcase-token/src/lib.rs` implements the full
+[SEP-41](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md)
+token interface, plus `mint` and `admin`, which SEP-41 leaves to each token. The
+admin and metadata are set by the constructor at deployment, so there is no
+separate `init` call.
+
+| Function | Authorized by | Event (topics → data) |
+| -------- | ------------- | --------------------- |
+| `mint(to, amount)` | admin | `mint, to` → `amount` |
+| `transfer(from, to, amount)` | `from` | `transfer, from, to` → `amount`, or `{ amount, to_muxed_id }` when `to` is a muxed (`M...`) address |
+| `transfer_from(spender, from, to, amount)` | `spender` | `transfer, from, to` → `amount` |
+| `burn(from, amount)` | `from` | `burn, from` → `amount` |
+| `burn_from(spender, from, amount)` | `spender` | `burn, from` → `amount` |
+| `approve(from, spender, amount, expiration_ledger)` | `from` | `approve, from, spender` → `[amount, expiration_ledger]` |
+| `allowance(from, spender)`, `balance(id)` | — | — |
+| `decimals()`, `name()`, `symbol()`, `admin()` | — | — |
+
+| Code | Error | Raised when |
+| ---- | ----- | ----------- |
+| 1 | `NegativeAmount` | An amount is below zero |
+| 2 | `InsufficientBalance` | `from` holds less than `amount` |
+| 3 | `InsufficientAllowance` | The allowance is missing, expired, or below `amount` |
+| 4 | `InvalidExpiration` | `approve` sets a non-zero amount with an expiration ledger in the past |
+| 5 | `BalanceOverflow` | A balance would exceed `i128::MAX` |
+
+See [Deploy the showcase token](#deploy-the-showcase-token) to run it on testnet.
 
 ## Contributing to the contracts
 
@@ -445,3 +476,83 @@ Expected output (this command intentionally exits non-zero):
 ```text
 error: HostError: Error(Contract, #5)
 ```
+
+## Deploy the showcase token
+
+Create and fund two identities, one to administer the token and one to receive
+it:
+
+```bash
+stellar keys generate --global alice --network testnet --fund
+stellar keys generate --global bob --network testnet --fund
+```
+
+Build and deploy. Arguments after `--` go to the constructor:
+
+```bash
+stellar contract build
+
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/prism_showcase_token.wasm \
+  --source alice --network testnet \
+  -- --admin "$(stellar keys address alice)" --decimals 7 \
+  --name "Prism Showcase Token" --symbol PST
+```
+
+Example output:
+
+```text
+CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+```
+
+Save that value as `TOKEN_ID`, then emit one event of each type. Set
+`EXPIRATION_LEDGER` to a ledger slightly ahead of the latest one, which Prism
+shows on its explorer page:
+
+```bash
+ALICE="$(stellar keys address alice)"
+BOB="$(stellar keys address bob)"
+
+stellar contract invoke --id "$TOKEN_ID" --source alice --network testnet \
+  -- mint --to "$ALICE" --amount 1000
+
+stellar contract invoke --id "$TOKEN_ID" --source alice --network testnet \
+  -- transfer --from "$ALICE" --to "$BOB" --amount 300
+
+stellar contract invoke --id "$TOKEN_ID" --source alice --network testnet \
+  -- approve --from "$ALICE" --spender "$BOB" --amount 200 \
+  --expiration_ledger "$EXPIRATION_LEDGER"
+
+stellar contract invoke --id "$TOKEN_ID" --source alice --network testnet \
+  -- burn --from "$ALICE" --amount 100
+```
+
+Check the result:
+
+```bash
+stellar contract invoke --id "$TOKEN_ID" --source alice --network testnet \
+  -- balance --id "$ALICE"
+```
+
+Example output:
+
+```text
+"600"
+```
+
+### Verify the token events
+
+Open `/contract/<TOKEN_ID>` in Prism to see all four events. If the indexer was
+running when you sent the transactions, also check what it recorded:
+
+```sql
+SELECT "eventType", "from", "to", "spender", "amount"
+FROM "TokenEvent"
+WHERE "tokenContractId" = '<TOKEN_ID>'
+ORDER BY "ledger";
+```
+
+Expect the `mint`, `transfer`, and `burn` rows. The indexer only records token
+events whose data is a bare amount, so `approve` and transfers to a muxed
+address, whose SEP-41 data is a list and a map, currently appear in
+`ContractEventRecord` but not in `TokenEvent`.

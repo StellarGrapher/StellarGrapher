@@ -16,9 +16,11 @@ import {
 } from "./xdr";
 import { config } from "./config";
 import { logger } from "./logger";
-import { timeUpstream } from "./upstream-timing";
+import { createRpcServer } from "./rpc-server";
+import { noteUpstreamFailure, upstreamBusy, UpstreamBusyError } from "./upstream-retry";
 import { parseWasmSections } from "./wasm-sections";
 import { getFeeRates, nonRefundableFee } from "./soroban-fees";
+import { redactProviderError } from "./api-error";
 import { MAX_TTL_IDS } from "./ttl";
 import { isWithinTimeRange, type HistoryRange } from "./history-range";
 import type { HistoryPage, PageRequest } from "./history-cursor";
@@ -35,41 +37,29 @@ import {
   type IndexedSearchEvent,
 } from "./indexed-db";
 
-const RPC_URL = config.sorobanRpcUrl;
-const RPC_TIMEOUT_MS = 10_000;
-
 let _server: rpc.Server | undefined;
 function server(): rpc.Server {
+  if (!_server) _server = createRpcServer(config.sorobanRpcUrl, config.rpcTimeoutMs);
   if (!_server) {
-    _server = new rpc.Server(RPC_URL, { timeout: RPC_TIMEOUT_MS });
-    const { httpClient } = _server;
-    // This SDK version ignores the `timeout` option above, which would leave a
-    // hung node looking like a slow page instead of an outage.
-    httpClient.defaults.timeout = RPC_TIMEOUT_MS;
-    // Every RPC call is one POST whose body names the method.
-    const post = httpClient.post.bind(httpClient);
-    httpClient.post = (url, data, requestConfig) =>
-      timeUpstream("soroban-rpc", String(data?.method ?? "unknown"), () =>
-        post(url, data, requestConfig)
-      );
+    _server = new rpc.Server(RPC_URL, { timeout: 10_000 });
+    const { request, response } = _server.httpClient.interceptors;
+    request.use((options) => {
+      const busy = upstreamBusy("Soroban RPC");
+      if (busy) throw busy;
+      return options;
+    });
+    response.use(
+      (res) => res,
+      (err) => {
+        throw noteUpstreamFailure("Soroban RPC", err?.response) ?? err;
+      }
+    );
   }
   return _server;
 }
 
-/**
- * The Soroban RPC node failed to answer, as opposed to answering that there is
- * no such entry.
- */
-export class RpcError extends Error {
-  constructor(cause: unknown) {
-    // JSON-RPC errors are plain objects rather than Errors.
-    const message = (cause as { message?: unknown } | null | undefined)?.message;
-    super(typeof message === "string" ? message : String(cause), { cause });
-    this.name = "RpcError";
-  }
-}
-
 export function isRpcUnreachableError(error: unknown): boolean {
+  if (error instanceof UpstreamBusyError) return true;
   const message = error instanceof Error ? error.message : String(error ?? "");
   return /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|network|unreachable|timeout|socket hang up/i.test(
     message,
@@ -77,57 +67,19 @@ export function isRpcUnreachableError(error: unknown): boolean {
 }
 
 /**
- * Read one contract data entry: null when it doesn't exist, `RpcError` when the
- * node couldn't say.
- */
-async function readContractData(
-  contractId: string,
-  key: xdr.ScVal,
-  durability: rpc.Durability
-): Promise<rpc.Api.LedgerEntryResult | null> {
-  try {
-    return await server().getContractData(contractId, key, durability);
-  } catch (error) {
-    if (isRpcUnreachableError(error)) throw new RpcError(error);
-    if (!StrKey.isValidContract(contractId)) return null;
-  }
-  // The SDK reports every failure of that call, outages included, as the same
-  // 404. getLedgerEntries doesn't hide them: a missing entry is an empty list.
-  try {
-    const { entries } = await server().getLedgerEntries(
-      xdr.LedgerKey.contractData(
-        new xdr.LedgerKeyContractData({
-          contract: new Address(contractId).toScAddress(),
-          key,
-          durability:
-            durability === rpc.Durability.Temporary
-              ? xdr.ContractDataDurability.temporary()
-              : xdr.ContractDataDurability.persistent(),
-        })
-      )
-    );
-    return entries[0] ?? null;
-  } catch (error) {
-    throw new RpcError(error);
-  }
-}
-
-/**
  * Read a contract's on-chain instance: executable kind (WASM vs. built-in
  * Stellar asset), WASM hash, TTL, instance storage, and asset details. Returns
- * null when there is no such contract, and throws `RpcError` when the RPC node
- * can't answer. Enriched with indexer-sourced creator/deployment info when the
- * indexer is configured.
+ * null when the instance entry cannot be read. Enriched with indexer-sourced
+ * creator/deployment info when the indexer is configured.
  */
 export async function getContractInfo(contractId: string): Promise<ContractInfo | null> {
   let info: ContractInfo;
   try {
-    const entry = await readContractData(
+    const entry = await server().getContractData(
       contractId,
       xdr.ScVal.scvLedgerKeyContractInstance(),
       rpc.Durability.Persistent
     );
-    if (!entry) return null;
     const instance = entry.val.contractData().val().instance();
     const executable = instance.executable();
     const isWasm = executable.switch().name === "contractExecutableWasm";
@@ -160,7 +112,10 @@ export async function getContractInfo(contractId: string): Promise<ContractInfo 
         : undefined,
     };
   } catch (error) {
-    if (error instanceof RpcError) throw error;
+    if (isRpcUnreachableError(error)) throw error;
+    // The SDK reports a throttled lookup as a missing entry.
+    const busy = upstreamBusy("Soroban RPC");
+    if (busy) throw busy;
     return null;
   }
 
@@ -225,26 +180,26 @@ export function parseStorageKeyInput(raw: string, kind: StorageKeyKind): xdr.ScV
   }
 }
 
-/**
- * Point-lookup a single storage entry by key and durability. Returns null when
- * absent, and throws `RpcError` when the RPC node can't answer.
- */
+/** Point-lookup a single storage entry by key and durability. Returns null when absent. */
 export async function lookupStorageEntry(
   contractId: string,
   key: xdr.ScVal,
   durability: "persistent" | "temporary"
 ): Promise<StorageEntry | null> {
-  const entry = await readContractData(
-    contractId,
-    key,
-    durability === "temporary" ? rpc.Durability.Temporary : rpc.Durability.Persistent
-  );
-  if (!entry) return null;
-  return {
-    key: scValToDisplay(key),
-    value: scValToDisplay(entry.val.contractData().val()),
-    durability,
-  };
+  try {
+    const entry = await server().getContractData(
+      contractId,
+      key,
+      durability === "temporary" ? rpc.Durability.Temporary : rpc.Durability.Persistent
+    );
+    return {
+      key: scValToDisplay(key),
+      value: scValToDisplay(entry.val.contractData().val()),
+      durability,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Enumerate every storage key the indexer has seen for a contract. Empty without an indexer. */
@@ -512,7 +467,7 @@ async function getContractEventsFromRpc(
   } catch (err) {
     return {
       items: [],
-      error: err instanceof Error ? err.message : String(err),
+      error: redactProviderError(err),
     };
   }
 }
@@ -716,7 +671,8 @@ async function estimateRefundableFee(
 /**
  * Simulate a read-only contract call against the configured network and return
  * its result, fee breakdown, and resource usage. Never mutates state; a failed
- * simulation is reported with `success: false` and an `error` message.
+ * simulation is reported with `success: false` and an `error` message. Throws
+ * `UpstreamBusyError` while the RPC node has asked Prism to wait.
  */
 export async function simulateInvocation(
   contractId: string,
@@ -763,6 +719,7 @@ export async function simulateInvocation(
       },
     };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : String(err) };
+    if (err instanceof UpstreamBusyError) throw err;
+    return { success: false, error: redactProviderError(err) };
   }
 }

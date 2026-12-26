@@ -4,10 +4,13 @@
  * after it — so rows are neither repeated nor skipped when newer rows arrive.
  */
 
+import { MAX_LEDGER_SEQUENCE } from "./history-range";
+import type { HistoryRange } from "./history-range";
+
 /** The most rows one page may return. */
 export const MAX_PAGE_SIZE = 100;
-
-import type { HistoryRange } from "./history-range";
+/** Bound pagination cursor input before decoding or logging it. */
+export const MAX_CURSOR_LENGTH = 2048;
 
 export interface HistoryCursor {
   ledger: number;
@@ -34,7 +37,14 @@ export function encodeCursor(cursor: HistoryCursor): string {
 function decodeCursor(raw: string): HistoryCursor | null {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
-    if (Array.isArray(parsed) && Number.isInteger(parsed[0]) && typeof parsed[1] === "string") {
+    if (
+      Array.isArray(parsed) &&
+      Number.isInteger(parsed[0]) &&
+      parsed[0] >= 0 &&
+      parsed[0] <= MAX_LEDGER_SEQUENCE &&
+      typeof parsed[1] === "string" &&
+      parsed[1].length > 0
+    ) {
       return { ledger: parsed[0], id: parsed[1] };
     }
   } catch {
@@ -56,6 +66,7 @@ export function parsePageRequest(url: URL, defaultLimit: number): PageRequest | 
 
   const rawCursor = url.searchParams.get("cursor");
   if (rawCursor === null) return { limit };
+  if (rawCursor.length > MAX_CURSOR_LENGTH) return null;
   const before = decodeCursor(rawCursor);
   return before ? { limit, before } : null;
 }

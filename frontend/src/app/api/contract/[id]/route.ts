@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { getContractInfo, getContractWasmInfo } from "@/lib/soroban";
+import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/lib/soroban";
 import { getIndexedGaps } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
-import { apiError } from "@/lib/api-error";
-import { rpcFailureResponse } from "@/lib/upstream-error";
+import { apiError, safeProviderUrl } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
@@ -125,7 +124,7 @@ function extractExpirationLedger(entry: unknown): number | null {
 /** Pointers that help a self-hoster work out why a lookup failed. */
 function errorDetails() {
   return {
-    rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? null,
+    rpcUrl: safeProviderUrl(process.env.NEXT_PUBLIC_SOROBAN_RPC_URL),
     docsUrl: "https://github.com/prism-explorer/prism#self-hosting",
   };
 }
@@ -135,7 +134,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (limited) return withCors(req, limited);
 
   if (!isValidContractId(params.id)) {
-    return withCors(req, NextResponse.json({ error: "Invalid contract ID format" }, { status: 400 }));
+    return withCors(req, apiError(400, "INVALID_PARAMETER", "Invalid contract ID format"));
   }
 
   let info: Awaited<ReturnType<typeof getContractInfo>>;
@@ -143,15 +142,19 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   try {
     [info, historyGaps] = await Promise.all([getContractInfo(params.id), getIndexedGaps()]);
   } catch (err) {
-    const failure = rpcFailureResponse(err, { details: errorDetails() });
-    if (failure) return withCors(req, failure);
+    if (isRpcUnreachableError(err)) {
+      return withCors(
+        req,
+        apiError(502, "RPC_UNREACHABLE", "RPC unreachable", { details: errorDetails() })
+      );
+    }
     throw err;
   }
 
   if (!info) {
     return withCors(
       req,
-      apiError(404, "CONTRACT_NOT_FOUND", "Contract not found", { details: errorDetails() })
+      apiError(404, "CONTRACT_NOT_FOUND", "Contract not found or unreachable", { details: errorDetails() })
     );
   }
   // TTL moves with every ledger and the indexer adds gaps and deployment info

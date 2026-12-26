@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { config } from "@/lib/config";
+import { pageMetadata } from "@/lib/page-metadata";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "../globals.css";
 import "./landing.css";
@@ -17,15 +18,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(config.siteUrl),
-  title: "Prism — Soroban block explorer",
-  description:
-    "See inside every Soroban contract: live storage, invocation history, events, and WASM — in one fast, open-source explorer.",
-  openGraph: {
+  ...pageMetadata({
     title: "Prism — Soroban block explorer",
     description:
-      "See inside every Soroban contract: live storage, invocation history, events, and WASM.",
-    type: "website",
-  },
+      "See inside every Soroban contract: live storage, invocation history, events, and WASM — in one fast, open-source explorer.",
+  }),
 };
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
