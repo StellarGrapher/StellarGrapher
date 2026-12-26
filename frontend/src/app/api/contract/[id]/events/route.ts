@@ -159,7 +159,13 @@ function sortEvents(
   return [...items].sort((a, b) => {
     const av = value(a);
     const bv = value(b);
-    if (typeof av === "number" && typeof bv === "number") return (av - bv) * factor;
-    return String(av).localeCompare(String(bv)) * factor;
+    const primary =
+      typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : String(av).localeCompare(String(bv));
+    if (primary !== 0) return primary * factor;
+    const ledgerTie = (a.ledger ?? 0) - (b.ledger ?? 0);
+    if (ledgerTie !== 0) return ledgerTie * factor;
+    return (a.id ?? "").localeCompare(b.id ?? "") * factor;
   });
 }

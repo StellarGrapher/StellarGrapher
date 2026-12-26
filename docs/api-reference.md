@@ -47,7 +47,12 @@ is rejected instead of silently returning unbounded pages.
 `GET /api/contract/[id]/events?limit=<n>&cursor=<token>` returns
 `{ "events": [], "nextCursor": null, "error": null }`. `limit` defaults to 25
 and is capped at 100. Pass `nextCursor` back as `cursor` for the next older
-page; it is `null` on the last page. Without an indexer the RPC node's retention
+page; it is `null` on the last page. Because all events and invocations in a
+ledger share that ledger's close `timestamp`, cursor pagination uses keyset
+ordering (`ledger DESC, id DESC`) and `?sort=timestamp` breaks equal-timestamp
+ties deterministically by `(ledger, id)` (or `(ledger, txHash)` on
+`/invocations`), so rows with identical timestamps are never repeated, skipped,
+or reordered across runs. Without an indexer the RPC node's retention
 window cannot be paged, so one page is returned and `nextCursor` is always
 `null`.
 

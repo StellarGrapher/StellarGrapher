@@ -214,7 +214,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
         };
         const av = getValue(a);
         const bv = getValue(b);
-        const comparison =
+        const primary =
           typeof av === "number" && typeof bv === "number"
             ? av - bv
             : String(av).localeCompare(String(bv));
