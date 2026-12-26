@@ -16,6 +16,7 @@ import {
 } from "./xdr";
 import { config } from "./config";
 import { logger } from "./logger";
+import { createRpcServer } from "./rpc-server";
 import { noteUpstreamFailure, upstreamBusy, UpstreamBusyError } from "./upstream-retry";
 import { parseWasmSections } from "./wasm-sections";
 import { getFeeRates, nonRefundableFee } from "./soroban-fees";
@@ -36,10 +37,9 @@ import {
   type IndexedSearchEvent,
 } from "./indexed-db";
 
-const RPC_URL = config.sorobanRpcUrl;
-
 let _server: rpc.Server | undefined;
 function server(): rpc.Server {
+  if (!_server) _server = createRpcServer(config.sorobanRpcUrl, config.rpcTimeoutMs);
   if (!_server) {
     _server = new rpc.Server(RPC_URL, { timeout: 10_000 });
     const { request, response } = _server.httpClient.interceptors;

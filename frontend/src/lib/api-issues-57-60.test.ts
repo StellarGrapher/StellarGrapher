@@ -38,6 +38,7 @@ describe("GET /api/health (#57)", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       status: "ok",
+      network: "testnet",
       components: { rpc: "ok", horizon: "ok", db: "not_configured" },
       summary: { total: 3, ok: 2, down: 0, not_configured: 1 },
       version: "0.1.0",
@@ -50,7 +51,22 @@ describe("GET /api/health (#57)", () => {
     vi.mocked(pingDatabase).mockRejectedValueOnce(new Error("refused"));
     const res = await getHealth(request());
     expect(res.status).toBe(503);
-    expect((await res.json()).components.db).toBe("down");
+    const body = await res.json();
+    expect(body.components.db).toBe("down");
+    expect(body.network).toBe("testnet");
+  });
+
+  it("reports the configured network by its canonical name (#200)", async () => {
+    rpcHealthy();
+    vi.stubEnv("NEXT_PUBLIC_NETWORK", "public");
+    vi.resetModules();
+    try {
+      const { getHealthReport } = await import("./health");
+      expect((await getHealthReport()).network).toBe("mainnet");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });
 

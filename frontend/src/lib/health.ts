@@ -1,3 +1,4 @@
+import { config, type StellarNetwork } from "./config";
 import { checkRpcHealth } from "./soroban";
 import { checkHorizonHealth } from "./horizon";
 import { isIndexerConfigured, pingDatabase } from "./indexed-db";
@@ -7,6 +8,8 @@ export type ComponentStatus = "ok" | "down" | "not_configured";
 
 export interface HealthReport {
   status: "ok" | "degraded";
+  /** The network this deployment is configured for, whatever the endpoints serve. */
+  network: StellarNetwork;
   components: { rpc: ComponentStatus; horizon: ComponentStatus; db: ComponentStatus };
   summary: { total: number; ok: number; down: number; not_configured: number };
   version: string;
@@ -41,6 +44,10 @@ async function runChecks(): Promise<HealthReport> {
     isIndexerConfigured() ? probe("db", pingDatabase) : Promise.resolve("not_configured" as const),
   ]);
   const degraded = [rpc, horizon, db].includes("down");
+  return {
+    status: degraded ? "degraded" : "ok",
+    network: config.network,
+    components: { rpc, horizon, db },
   const components = { rpc, horizon, db };
   const statuses = Object.values(components);
   return {

@@ -112,6 +112,11 @@ already holds the host port.
 
 - **Indexer health:** `curl http://localhost:8080/healthz` — `200` is healthy,
   `503` means the cursor is lagging beyond `HEALTH_MAX_LEDGER_LAG`.
+- **Frontend health:** `curl http://localhost:3000/api/health` returns `200`, the
+  configured `network`, and the status of each component; `503` means one is `down`.
+- **Slow RPC node:** a Soroban RPC request fails after `SOROBAN_RPC_TIMEOUT_MS`
+  (10 s by default) with `timeout of 10000 ms exceeded`. Raise it if your node is
+  healthy but slow.
 - **Frontend liveness:** `curl http://localhost:3000/api/health/live` returns
   `200` whenever the process is running.
 - **Frontend readiness:** `curl http://localhost:3000/api/health/ready` returns

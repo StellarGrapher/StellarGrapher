@@ -24,6 +24,10 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- `SOROBAN_RPC_TIMEOUT_MS` sets how long a Soroban RPC request may take in the frontend and the indexer (#196)
+- Refresh buttons on the invocation, event, and network stats panels (#199)
+- `/api/health` reports the configured `network` (#200)
+- Deployment smoke checklist for public instances, with a script for its API checks (#203)
 - The `?network=` selection is kept across links, search and keyboard shortcuts, and the header says when it differs from the network on screen (#194)
 - `/api/health/live` and `/api/health/ready` separate liveness from readiness; the Compose healthcheck uses the former (#195)
 - A `Retry-After` from Horizon or the Soroban RPC is honoured and passed on to API clients as a 503 `UPSTREAM_BUSY` (#197)
@@ -69,6 +73,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 - RPC event lookup failures reported separately from empty results (PR #184)
 
 ### Fixed
+- Soroban RPC requests time out after 10 seconds by default; the limit set before was ignored by the SDK, so a hung node could stall a request or the indexer (#196)
 - API security: validate `contractId` and `txHash` route parameters with strict StrKey/hex regexes before RPC or database queries (#121)
 - The navbar highlights the active route (#38); copy buttons, the explorer page, and the empty storage view no longer reference missing names
 - Account, storage, and explorer views: missing or mismatched imports, a broken copy button label, and a duplicated storage lookup form

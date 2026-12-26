@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import EventLog from "./EventLog";
 import SectionHeader from "./SectionHeader";
 import EmptyState from "./EmptyState";
+import RefreshButton from "./RefreshButton";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { filterEventsByTopic } from "@/lib/event-filter";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { apiErrorMessage } from "@/lib/api-error-message";
@@ -176,14 +178,17 @@ export default function LiveEventLog({
             live
           />
         </div>
-        {exportCsv && (
-          <a
-            href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
-            className="text-sm text-prism-accent hover:underline print:hidden"
-          >
-            Export CSV
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <RefreshButton what="events" refreshing={refreshing} onRefresh={refresh} />
+          {exportCsv && (
+            <a
+              href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
+              className="text-sm text-prism-accent hover:underline print:hidden"
+            >
+              Export CSV
+            </a>
+          )}
+        </div>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
         <input

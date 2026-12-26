@@ -29,6 +29,8 @@ When a developer deploys a Soroban contract, they need to inspect its storage st
 - Failed transaction debugging with error messages
 
 ### Ledger & Network
+- Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection)
+- **Refresh** button on the live panels (contract invocations and events, network stats) for an update without waiting for the next poll
 - Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection — and backs off to at most once every 5 minutes while the tab is hidden); the stats page shows when the ledger was last fetched successfully, and keeps that time if a poll fails
 - Network statistics (TPS, ledger close time, active contracts)
 - Search by transaction hash, contract ID, account address, or ledger sequence
@@ -111,6 +113,7 @@ This runs Postgres, the indexer (`indexer/`), and the frontend together — see 
 
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
 
+After deploying a public instance, work through the [deployment smoke checklist](./docs/deployment-smoke-checklist.md).
 For a mainnet deployment, copy [`.env.production.example`](./.env.production.example) to `.env` and follow the [production example](./ENVIRONMENT.md#production-example). Then see the [production RPC provider requirements](./docs/mainnet-rpc.md). Page titles and social cards name the network set by `NEXT_PUBLIC_NETWORK`.
 
 ### Content-Security-Policy
@@ -291,6 +294,7 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | [docs/api-reference.md](./docs/api-reference.md) | The JSON API and its rate-limiting/back-off model. |
 | [docs/mainnet-rpc.md](./docs/mainnet-rpc.md) | What a production mainnet RPC provider must support. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
+| [docs/deployment-smoke-checklist.md](./docs/deployment-smoke-checklist.md) | Checks to run after deploying a public instance. |
 | [docs/browser-support.md](./docs/browser-support.md) | Which browsers and versions the explorer supports, and how that is tested. |
 | [docs/data-provenance.md](./docs/data-provenance.md) | Where each explorer view's data comes from, and how fresh it can be. |
 | [docs/partial-outage-guide.md](./docs/partial-outage-guide.md) | Operator steps for finding which dependency is failing during a partial outage. |

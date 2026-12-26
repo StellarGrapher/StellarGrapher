@@ -12,6 +12,7 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 
 | Method | Path                                   | Description                                                        |
 | ------ | -------------------------------------- | ------------------------------------------------------------------ |
+| `GET`  | `/api/health`                          | Configured network, and status of the RPC, Horizon and Postgres.   |
 | `GET`  | `/api/health`                          | Status of the RPC, Horizon and Postgres components.                |
 | `GET`  | `/api/health/live`                     | Liveness probe: the process is running.                            |
 | `GET`  | `/api/health/ready`                    | Readiness probe: the same report as `/api/health`.                 |
@@ -225,6 +226,7 @@ Postgres database. It answers `200` when `status` is `ok` and `503` when it is
 `degraded`, with the same body either way:
 
 ```json
+{ "status": "ok", "network": "testnet", "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" } }
 {
   "status": "ok",
   "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" },
@@ -232,6 +234,9 @@ Postgres database. It answers `200` when `status` is `ok` and `503` when it is
   "version": "0.1.0"
 }
 ```
+
+`network` is the network the deployment is configured for (`testnet`, `mainnet`
+or `futurenet`, from `NEXT_PUBLIC_NETWORK`). It isn't read from the endpoints.
 
 A component is `ok`, `down` (failed or took over 3 seconds) or, for `db` without
 a `DATABASE_URL`, `not_configured`, which doesn't degrade the status. Results are
@@ -395,7 +400,7 @@ Match on `code`; the wording of `message` may change.
 | `RATE_LIMITED`            | 429    | Over the rate limit; `details.retryAfter` is in seconds.       |
 | `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer (`503` from account contracts). |
-| `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |
+| `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached or timed out.         |
 | `UPSTREAM_ERROR`          | 502    | Horizon or the RPC node failed to answer the request.          |
 | `UPSTREAM_BUSY`           | 503    | Horizon or the RPC node asked Prism to wait; `details.retryAfter` is in seconds. |
 

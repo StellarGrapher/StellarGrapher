@@ -3,6 +3,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import FeeHistogram from "@/components/FeeHistogram";
 import LedgerRefreshStatus from "@/components/LedgerRefreshStatus";
 import LedgerStats from "@/components/LedgerStats";
+import RouteRefreshButton from "@/components/RouteRefreshButton";
 import { getLatestLedger } from "@/lib/horizon";
 import { pageMetadata } from "@/lib/page-metadata";
 
@@ -19,7 +20,10 @@ export default async function StatsPage() {
   return (
     <div className="space-y-8">
       <AutoRefresh />
-      <h1 className="text-2xl font-bold">Network Stats</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Network Stats</h1>
+        <RouteRefreshButton what="latest ledger" />
+      </div>
       {ledger ? (
         <LedgerStats ledger={ledger} />
       ) : (
