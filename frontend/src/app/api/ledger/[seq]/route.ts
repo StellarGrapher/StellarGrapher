@@ -4,6 +4,7 @@ import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
+import { MAX_LEDGER_SEQUENCE } from "@/lib/history-range";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "INVALID_LEDGER_SEQUENCE", "Invalid ledger sequence");
   }
   const seq = parseInt(params.seq, 10);
-  if (seq > 4_294_967_295) {
+  if (seq > MAX_LEDGER_SEQUENCE) {
     return apiError(400, "INVALID_LEDGER_SEQUENCE", "Invalid ledger sequence");
   }
 
