@@ -72,7 +72,7 @@ Every migration in `prisma/migrations/` has a `down.sql` that undoes its `migrat
 | `--to <migration>` | Roll back every migration applied after this one, which stays applied |
 | `--confirm` | Actually roll back |
 
-**A rollback deletes data.** Dropping a table or column loses what the indexer stored in it, and only the part still inside the RPC node's retention window can be indexed again. Always take a backup first.
+**A rollback deletes data.** Dropping a table or column loses what the indexer stored in it, and only the part still inside the RPC node's retention window can be indexed again. Always take a backup first; see [Backing up and restoring the indexer database](../docs/postgres-backup.md).
 
 With Docker Compose, from the repository root:
 
@@ -115,6 +115,10 @@ docker compose exec -T postgres pg_restore -U prism -d prism < prism-backup.dump
 ```bash
 npx prisma migrate resolve --rolled-back <migration>
 ```
+
+## Backup and Restore
+
+The database is the only copy of history older than the RPC node's retention window. [docs/postgres-backup.md](../docs/postgres-backup.md) covers taking and scheduling `pg_dump` backups, verifying them, restoring with `pg_restore`, matching the restored schema to a release, and what the indexer does when the restored cursor is older than the node's window.
 
 ## Admin Re-indexing
 

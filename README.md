@@ -37,7 +37,7 @@ When a developer deploys a Soroban contract, they need to inspect its storage st
 - Copy a public link to the current page that names the selected network (`?network=`). Set `NEXT_PUBLIC_SITE_URL` so it uses your public address. The parameter labels the link; the data shown always comes from the network the deployment is configured for
 
 ### Developer Tools
-- In-browser contract invocation (call any contract function directly from Prism)
+- In-browser contract invocation (call any contract function directly from Prism). On mainnet, the simulator explains the fee and state-change risk of submitting the call — see [docs/mainnet-rpc.md](./docs/mainnet-rpc.md#simulating-calls-on-mainnet)
 - ABI/interface display for verified contracts
 - XDR decoder for raw transaction data at `/xdr` — paste any base64 blob and Prism identifies the type (transaction envelope, result, meta, ledger entry/key, contract spec entry, or ScVal) before decoding it
 
@@ -296,6 +296,7 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | [docs/mainnet-deployment.md](./docs/mainnet-deployment.md) | Runbook for deploying, monitoring and rolling back on mainnet. |
 | [docs/mainnet-rpc.md](./docs/mainnet-rpc.md) | What a production mainnet RPC provider must support. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
+| [docs/postgres-backup.md](./docs/postgres-backup.md) | Backing up and restoring the indexer's Postgres database. |
 | [docs/deployment-smoke-checklist.md](./docs/deployment-smoke-checklist.md) | Checks to run after deploying a public instance. |
 | [docs/browser-support.md](./docs/browser-support.md) | Which browsers and versions the explorer supports, and how that is tested. |
 | [docs/data-provenance.md](./docs/data-provenance.md) | Where each explorer view's data comes from, and how fresh it can be. |
