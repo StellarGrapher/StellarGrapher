@@ -6,6 +6,8 @@ interface Props {
   value: string;
   /** What's being copied, for the accessible label — e.g. "contract ID". */
   what: string;
+  /** Visible button text before anything is copied. */
+  text?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * asks the user to select the text by hand, rather than claiming a copy that
  * didn't happen.
  */
-export default function CopyButton({ value, what }: Props) {
+export default function CopyButton({ value, what, text = "Copy" }: Props) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   async function handleCopy() {
@@ -49,7 +51,7 @@ export default function CopyButton({ value, what }: Props) {
       aria-label={label}
       className="shrink-0 text-xs border border-prism-border rounded px-2 py-0.5 text-prism-muted hover:text-prism-strong hover:border-prism-accent transition"
     >
-      {status === "copied" ? "Copied" : status === "failed" ? "Select to copy" : "Copy"}
+      {status === "copied" ? "Copied" : status === "failed" ? "Select to copy" : text}
     </button>
   );
 }

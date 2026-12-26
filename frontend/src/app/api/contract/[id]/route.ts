@@ -2,8 +2,15 @@ import { NextResponse } from "next/server";
 import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/lib/soroban";
 import { getIndexedGaps } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
+<<<<<<< HEAD
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+=======
+import { isValidContractId } from "@/lib/route-params";
+import { apiError, safeProviderUrl } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
+>>>>>>> origin/main
 
 export const dynamic = "force-dynamic";
 
@@ -24,15 +31,19 @@ function resolveAllowedOrigin(req: Request): string | null {
   return null;
 }
 
-function withCors(req: Request, res: NextResponse): NextResponse {
+function withCors<R extends Response>(req: Request, res: R): R {
   const allowedOrigin = resolveAllowedOrigin(req);
   if (allowedOrigin) {
     res.headers.set("Access-Control-Allow-Origin", allowedOrigin);
-    if (allowedOrigin !== "*") res.headers.append("Vary", "Origin");
   }
+  // Shared caches must keep a copy per origin unless every origin gets the same headers.
+  if (allowedOrigin !== "*") res.headers.append("Vary", "Origin");
   // Credentials are not allowed by default.
   res.headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID");
+  res.headers.set("Access-Control-Expose-Headers", "X-Request-ID");
+  res.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, If-None-Match, X-Request-ID");
+  res.headers.set("Access-Control-Expose-Headers", "ETag, X-Request-ID");
   return res;
 }
 
@@ -118,7 +129,11 @@ function extractExpirationLedger(entry: unknown): number | null {
 /** Pointers that help a self-hoster work out why a lookup failed. */
 function errorDetails() {
   return {
+<<<<<<< HEAD
     rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? null,
+=======
+    rpcUrl: safeProviderUrl(process.env.NEXT_PUBLIC_SOROBAN_RPC_URL),
+>>>>>>> origin/main
     docsUrl: "https://github.com/prism-explorer/prism#self-hosting",
   };
 }
@@ -126,6 +141,10 @@ function errorDetails() {
 export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const limited = rateLimitRequest(req, { scope: "contract-info" });
   if (limited) return withCors(req, limited);
+
+  if (!isValidContractId(params.id)) {
+    return withCors(req, apiError(400, "INVALID_PARAMETER", "Invalid contract ID format"));
+  }
 
   let info: Awaited<ReturnType<typeof getContractInfo>>;
   let historyGaps: Awaited<ReturnType<typeof getIndexedGaps>>;
@@ -147,6 +166,23 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
       apiError(404, "CONTRACT_NOT_FOUND", "Contract not found or unreachable", { details: errorDetails() })
     );
   }
+  // TTL moves with every ledger and the indexer adds gaps and deployment info
+  // independently of the instance entry, so each is part of the version.
+  const seq = info.lastModifiedLedgerSeq;
+  const etag =
+    seq === undefined
+      ? null
+      : ledgerEtag(
+          "contract",
+          seq,
+          info.liveUntilLedgerSeq,
+          info.ttl,
+          info.deploymentLedger,
+          historyGaps.at(-1)?.toLedger
+        );
+  const unchanged = etag && notModified(req, etag);
+  if (unchanged) return withCors(req, unchanged);
+
   const wasm = info.executable === "wasm" ? await getContractWasmInfo(params.id) : null;
 
   // Use the fetched WASM for its size and parse any resource metadata exposed by RPC.
@@ -165,7 +201,10 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   // Gaps are ledger ranges the indexer skipped for every contract; the UI can flag them.
   return withCors(
     req,
-    NextResponse.json({ ...info, historyGaps, wasmSize, resourceLimits, expirationLedger })
+    NextResponse.json(
+      { ...info, historyGaps, wasmSize, resourceLimits, expirationLedger },
+      { headers: etag ? cacheHeaders(etag) : undefined }
+    )
   );
 }, withCors);
 

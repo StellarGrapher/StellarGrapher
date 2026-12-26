@@ -44,8 +44,8 @@ export default function ContractOverview({ info, wasm }: Props) {
               <tbody>
                 {wasm.functions.map((fn) => (
                   <tr key={fn.name} className="border-b border-prism-border last:border-0">
-                    <td className="px-3 py-2 font-mono text-prism-accent whitespace-nowrap align-top">{fn.name}</td>
-                    <td className="px-3 py-2 font-mono text-prism-muted">
+                    <td className="px-3 py-2 font-mono text-prism-accent break-all sm:whitespace-nowrap align-top">{fn.name}</td>
+                    <td className="px-3 py-2 font-mono text-prism-muted break-all sm:break-words">
                       ({fn.inputs.map((i) => `${i.name}: ${i.type}`).join(", ")})
                       {fn.outputs.length > 0 && <> &rarr; {fn.outputs.join(", ")}</>}
                     </td>
@@ -76,12 +76,12 @@ export default function ContractOverview({ info, wasm }: Props) {
                   return (
                     <tr key={event.name} className="border-b border-prism-border last:border-0">
                       <td
-                        className="px-3 py-2 font-mono text-prism-green whitespace-nowrap align-top"
+                        className="px-3 py-2 font-mono text-prism-green break-all sm:whitespace-nowrap align-top"
                         title={event.doc}
                       >
                         {event.name}
                       </td>
-                      <td className="px-3 py-2 font-mono text-prism-muted">
+                      <td className="px-3 py-2 font-mono text-prism-muted break-all sm:break-words">
                         <span className="text-prism-strong">topics</span> [{topics.join(", ")}]
                         {data.length > 0 && (
                           <>
@@ -109,13 +109,13 @@ export default function ContractOverview({ info, wasm }: Props) {
                 {wasm.types.map((def) => (
                   <tr key={def.name} className="border-b border-prism-border last:border-0">
                     <td
-                      className="px-3 py-2 font-mono text-prism-accent whitespace-nowrap align-top"
+                      className="px-3 py-2 font-mono text-prism-accent break-all sm:whitespace-nowrap align-top"
                       title={def.doc}
                     >
                       {def.name}
                       <span className="text-prism-muted opacity-60"> {def.kind}</span>
                     </td>
-                    <td className="px-3 py-2 font-mono text-prism-muted">
+                    <td className="px-3 py-2 font-mono text-prism-muted break-all sm:break-words">
                       {def.kind === "struct"
                         ? `{ ${def.fields.map((f) => `${f.name}: ${f.type}`).join(", ")} }`
                         : def.kind === "union"

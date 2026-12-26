@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { getInvocationHistoryPage } from "@/lib/soroban";
 import { parsePageRequest } from "@/lib/history-cursor";
+import { parseHistoryRange } from "@/lib/history-range";
+import { parseSortParams } from "@/lib/sort-params";
 import { INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { isValidContractId } from "@/lib/route-params";
 import { xdr, scValToNative } from "@stellar/stellar-sdk";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
@@ -104,7 +107,8 @@ function corsHeaders(req: Request): Record<string, string> {
   const headers: Record<string, string> = {
     Vary: "Origin",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Request-ID",
+    "Access-Control-Expose-Headers": "X-Request-ID",
     "Access-Control-Max-Age": "600",
   };
 
@@ -130,10 +134,9 @@ function csvCell(value: unknown): string {
   return /[",\n\r]/.test(safeText) ? `"${safeText.replace(/"/g, '""')}"` : safeText;
 }
 
-const SORTABLE_FIELDS = ["ledger", "timestamp", "function"] as const;
-type SortField = (typeof SORTABLE_FIELDS)[number];
-type SortDirection = "asc" | "desc";
+const SORT_KEYS = ["ledger", "timestamp", "function"] as const;
 
+<<<<<<< HEAD
 function isSortField(value: string): value is SortField {
   return SORTABLE_FIELDS.some((field) => field === value);
 }
@@ -147,6 +150,8 @@ function parseSort(url: URL): { field: SortField; direction: SortDirection } | n
   return { field, direction: direction ?? "desc" };
 }
 
+=======
+>>>>>>> origin/main
 export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
 
@@ -161,8 +166,17 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return limited;
   }
 
+  if (!isValidContractId(params.id)) {
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format", { headers: cors });
+  }
+
   const url = new URL(req.url);
   const format = url.searchParams.get("format");
+
+  const { range, error: rangeError } = parseHistoryRange(url);
+  if (rangeError) {
+    return apiError(400, "INVALID_RANGE", rangeError, { headers: cors });
+  }
 
   if (format === "csv") {
     const request = parsePageRequest(url, INVOCATION_PAGE_SIZE);
@@ -170,7 +184,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
       return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
     }
 
-    const { items } = await getInvocationHistoryPage(params.id, request);
+    const { items } = await getInvocationHistoryPage(params.id, { ...request, range });
     const header = ["ledger", "timestamp", "txHash", "function", "args", "successful"];
     const rows = items.map((invocation) =>
       [
@@ -202,6 +216,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
+<<<<<<< HEAD
   const sort = parseSort(url);
   if (url.searchParams.has("sort") && !sort) {
     return apiError(400, "INVALID_SORT", "Invalid sort", { headers: cors });
@@ -210,20 +225,27 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "INVALID_SORT", "Invalid sort direction", { headers: cors });
   }
   const { items, nextCursor } = await getInvocationHistoryPage(params.id, request);
+=======
+  const { sort, error: sortError } = parseSortParams(url, SORT_KEYS);
+  if (sortError) {
+    return apiError(400, "INVALID_SORT", sortError, { headers: cors });
+  }
+  const { items, nextCursor } = await getInvocationHistoryPage(params.id, { ...request, range });
+>>>>>>> origin/main
 
   const sorted = sort
     ? [...items].sort((a, b) => {
         const getValue = (item: (typeof items)[number]) => {
-          if (sort.field === "function") return item.functionName ?? "";
-          return sort.field === "ledger" ? item.ledger : item.timestamp;
+          if (sort.key === "function") return item.functionName ?? "";
+          return sort.key === "ledger" ? item.ledger : item.timestamp;
         };
         const av = getValue(a);
         const bv = getValue(b);
-        const comparison =
+        const primary =
           typeof av === "number" && typeof bv === "number"
             ? av - bv
             : String(av).localeCompare(String(bv));
-        return sort.direction === "asc" ? comparison : -comparison;
+        return sort.dir === "asc" ? comparison : -comparison;
       })
     : items;
 

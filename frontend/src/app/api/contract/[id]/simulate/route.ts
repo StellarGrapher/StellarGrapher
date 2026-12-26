@@ -2,11 +2,22 @@ import { NextResponse } from "next/server";
 import { getContractWasmInfo, simulateInvocation } from "@/lib/soroban";
 import { coerceArgInput } from "@/lib/xdr";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { readCappedBody } from "@/lib/request-body";
+import { isValidContractId } from "@/lib/route-params";
 import type { ContractTypeDef } from "@/types";
+<<<<<<< HEAD
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+=======
+import { apiError, redactProviderError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { UpstreamBusyError } from "@/lib/upstream-retry";
+>>>>>>> origin/main
 
 export const dynamic = "force-dynamic";
+
+/** Simulation costs the RPC far more than a read, so it gets a tighter limit of its own. */
+const MAX_SIMULATIONS_PER_MINUTE = 5;
 
 /** Keep simulation payloads bounded while allowing larger structured arguments. */
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -40,28 +51,6 @@ interface GasEstimate {
 }
 
 /**
- * Read the request body, giving up as soon as it passes `maxBytes` so an
- * oversized body is never buffered in full. Returns null when it is too large.
- */
-async function readCappedBody(req: Request, maxBytes: number): Promise<string | null> {
-  if (!req.body) return "";
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
-
-/**
  * Extract the gas estimation from a `simulateTransaction` result. The Soroban
  * RPC reports resource usage under `cost` (CPU instructions + memory bytes)
  * and `result.footprint` (ledger read/write keys), with the estimated fee in
@@ -86,8 +75,19 @@ function extractGasEstimate(result: unknown): GasEstimate | null {
 }
 
 export const POST = apiRoute(async (req: Request, { params }: Params) => {
+<<<<<<< HEAD
   const limited = rateLimitRequest(req, { scope: "contract-simulate", max: 10 });
+=======
+  const limited = rateLimitRequest(req, {
+    scope: "contract-simulate",
+    max: MAX_SIMULATIONS_PER_MINUTE,
+  });
+>>>>>>> origin/main
   if (limited) return limited;
+
+  if (!isValidContractId(params.id)) {
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format");
+  }
 
   const raw = await readCappedBody(req, MAX_BODY_BYTES);
   if (raw === null) {
@@ -128,7 +128,12 @@ export const POST = apiRoute(async (req: Request, { params }: Params) => {
     const gas = extractGasEstimate(result);
     return NextResponse.json(gas ? { ...result, gas } : result);
   } catch (err) {
+<<<<<<< HEAD
     return apiError(400, "INVALID_ARGUMENTS", err instanceof Error ? err.message : "Invalid arguments");
+=======
+    if (err instanceof UpstreamBusyError) return apiError(502, "UPSTREAM_ERROR", err.message);
+    return apiError(400, "INVALID_ARGUMENTS", redactProviderError(err));
+>>>>>>> origin/main
   }
 });
 

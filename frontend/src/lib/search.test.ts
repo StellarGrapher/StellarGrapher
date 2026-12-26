@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { resolveSearchRoute } from "./search";
+import {
+  exactSearchHit,
+  groupSearchHits,
+  resolveSearchRoute,
+  searchHitsFromEvents,
+} from "./search";
 
 const TX = "a".repeat(64);
 const CONTRACT = "C" + "A".repeat(55);
@@ -153,5 +158,39 @@ describe("resolveSearchRoute", () => {
       const base32 = "C" + "A".repeat(63);
       expect(resolveSearchRoute(base32)).toBe(`/search?q=${base32}`);
     });
+  });
+});
+
+describe("search suggestions", () => {
+  it("identifies a complete identifier and nothing else", () => {
+    expect(exactSearchHit(` ${CONTRACT} `)).toEqual({
+      category: "contracts",
+      id: CONTRACT,
+      href: `/contract/${CONTRACT}`,
+    });
+    expect(exactSearchHit("transfer")).toBeNull();
+    expect(exactSearchHit("")).toBeNull();
+  });
+
+  it("groups event matches by category, without duplicates, up to 3 each", () => {
+    const events = [1, 2, 3, 4].map((ledger) => ({
+      id: String(ledger),
+      contractId: CONTRACT,
+      type: "contract",
+      topic: ["transfer", ACCOUNT],
+      value: "1000",
+      txHash: String(ledger).repeat(64),
+      ledger,
+      timestamp: "2026-01-01T00:00:00Z",
+    }));
+
+    const groups = groupSearchHits(searchHitsFromEvents(events));
+
+    expect(groups.map((g) => [g.label, g.hits.length])).toEqual([
+      ["Contracts", 1],
+      ["Transactions", 3],
+      ["Accounts", 1],
+      ["Ledgers", 3],
+    ]);
   });
 });

@@ -118,10 +118,18 @@ export type ContractTypeDef =
   | { kind: "enum"; name: string; doc?: string; cases: { name: string; value: number }[] }
   | { kind: "error"; name: string; doc?: string; cases: { name: string; value: number; doc?: string }[] };
 
+export interface WasmSection {
+  kind: "code" | "data" | "custom" | "other";
+  name: string;
+  size: number;
+}
+
 export interface ContractWasmInfo {
   size: number;
   /** False when the WASM carries no readable contract spec section. */
   hasSpec?: boolean;
+  /** Null when the module's sections couldn't be parsed. */
+  sections?: WasmSection[] | null;
   functions: ContractFunctionSpec[];
   events: ContractEventSpec[];
   types: ContractTypeDef[];

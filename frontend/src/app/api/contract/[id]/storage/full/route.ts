@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getFullStorageEntries } from "@/lib/soroban";
 import { isIndexerConfigured } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
+<<<<<<< HEAD
+=======
+import { isValidContractId } from "@/lib/route-params";
+>>>>>>> origin/main
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
@@ -12,6 +16,10 @@ interface Params { params: { id: string } }
 export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const limited = rateLimitRequest(req, { scope: "contract-storage-full" });
   if (limited) return limited;
+
+  if (!isValidContractId(params.id)) {
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format");
+  }
 
   if (!isIndexerConfigured()) {
     return apiError(
