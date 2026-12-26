@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/NetworkLink";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 import type { LedgerRecord } from "@/types";
 import { formatNumber, timeAgo } from "@/lib/format";
 

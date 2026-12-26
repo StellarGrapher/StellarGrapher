@@ -77,17 +77,24 @@ interface Operation {
   okType?: string;
   /** Extra media types of the 200 response. */
   alsoReturns?: Record<string, { schema: Schema }>;
-  /** Error statuses beyond the 429 and 500 every route can answer with. */
+  /** Error statuses beyond the 429, 500 and 503 every route can answer with. */
   errors?: Record<number, string>;
+  /** For the health probes: not rate-limited, and a 503 has the same body as a 200. */
+  probe?: boolean;
   /** Statuses whose body may be the older `{ "error": "message" }` shape. */
   legacy?: number[];
 }
 
 function operation(op: Operation) {
   const errors: Record<number, string> = {
-    ...op.errors,
-    429: "`RATE_LIMITED`",
+    ...(op.probe
+      ? {}
+      : {
+          429: "`RATE_LIMITED`",
+          503: "`UPSTREAM_BUSY`: Horizon or the RPC node asked Prism to wait; see `Retry-After`",
+        }),
     500: "`INTERNAL_ERROR`",
+    ...op.errors,
   };
   const ok = jsonResponse("Success", op.ok);
   const responses: Record<string, object> = {
@@ -100,7 +107,11 @@ function operation(op: Operation) {
     const legacy = op.legacy?.includes(Number(status));
     responses[status] = jsonResponse(
       description,
-      legacy ? { anyOf: [ref("Error"), ref("LegacyError")] } : ref("Error")
+      op.probe && status === "503"
+        ? op.ok
+        : legacy
+          ? { anyOf: [ref("Error"), ref("LegacyError")] }
+          : ref("Error")
     );
   }
   return {
@@ -119,45 +130,31 @@ const badId = "Invalid contract ID format";
 const csv = { "text/csv": { schema: string } };
 
 const paths = {
-  "/api/health": {
-    get: {
-      operationId: "getHealth",
-      tags: ["System"],
-      summary: "Dependency health and Prism version",
-      responses: {
-        200: jsonResponse("All required dependencies are healthy", object({
-          status: oneOfStrings("ok", "degraded"),
-          components: object({
-            rpc: oneOfStrings("ok", "down", "not_configured"),
-            horizon: oneOfStrings("ok", "down", "not_configured"),
-            db: oneOfStrings("ok", "down", "not_configured"),
-          }),
-          summary: object({
-            total: integer,
-            ok: integer,
-            down: integer,
-            not_configured: integer,
-          }),
-          version: string,
-        })),
-        503: jsonResponse("One or more required dependencies are down", object({
-          status: oneOfStrings("ok", "degraded"),
-          components: object({
-            rpc: oneOfStrings("ok", "down", "not_configured"),
-            horizon: oneOfStrings("ok", "down", "not_configured"),
-            db: oneOfStrings("ok", "down", "not_configured"),
-          }),
-          summary: object({
-            total: integer,
-            ok: integer,
-            down: integer,
-            not_configured: integer,
-          }),
-          version: string,
-        })),
-      },
-    },
-  },
+  "/api/health": get({
+    operationId: "getHealth",
+    tag: "Health",
+    summary: "Status of the RPC, Horizon and Postgres components",
+    description: "Same report as `/api/health/ready`.",
+    ok: ref("HealthReport"),
+    errors: { 503: "A configured component is down" },
+    probe: true,
+  }),
+  "/api/health/live": get({
+    operationId: "getLiveness",
+    tag: "Health",
+    summary: "Whether the Prism process is running",
+    description: "Never checks an upstream or the database.",
+    ok: object({ status: oneOfStrings("ok") }),
+    probe: true,
+  }),
+  "/api/health/ready": get({
+    operationId: "getReadiness",
+    tag: "Health",
+    summary: "Whether Prism can serve data",
+    ok: ref("HealthReport"),
+    errors: { 503: "A configured component is down" },
+    probe: true,
+  }),
   "/api/ledger/{seq}": get({
     operationId: "getLedger",
     tag: "Ledgers",
@@ -434,6 +431,14 @@ const schemas: Record<string, Schema> = {
     ),
   }),
   LegacyError: object({ error: string }),
+  HealthReport: object({
+    status: oneOfStrings("ok", "degraded"),
+    components: object({
+      rpc: oneOfStrings("ok", "down"),
+      horizon: oneOfStrings("ok", "down"),
+      db: oneOfStrings("ok", "down", "not_configured"),
+    }),
+  }),
   Ledger: object({
     sequence: integer,
     hash: string,

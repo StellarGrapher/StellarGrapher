@@ -26,7 +26,8 @@ export type ApiErrorCode =
   | "INTERNAL_ERROR"
   | "INDEXER_NOT_CONFIGURED"
   | "RPC_UNREACHABLE"
-  | "UPSTREAM_ERROR";
+  | "UPSTREAM_ERROR"
+  | "UPSTREAM_BUSY";
 
 /** The body of every 4xx and 5xx response. */
 export interface ApiErrorBody {

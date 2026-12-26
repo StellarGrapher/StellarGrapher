@@ -29,7 +29,7 @@ When a developer deploys a Soroban contract, they need to inspect its storage st
 - Failed transaction debugging with error messages
 
 ### Ledger & Network
-- Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection); the stats page shows when the ledger was last fetched successfully, and keeps that time if a poll fails
+- Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection — and backs off to at most once every 5 minutes while the tab is hidden); the stats page shows when the ledger was last fetched successfully, and keeps that time if a poll fails
 - Network statistics (TPS, ledger close time, active contracts)
 - Search by transaction hash, contract ID, account address, or ledger sequence
 - Copy a public link to the current page that names the selected network (`?network=`). Set `NEXT_PUBLIC_SITE_URL` so it uses your public address. The parameter labels the link; the data shown always comes from the network the deployment is configured for
@@ -210,9 +210,24 @@ When `NEXT_PUBLIC_SITE_URL` starts with `https://` and Prism runs in production 
 
 The header is only sent in production and only when the configured site URL is HTTPS, so local development over `http://localhost` is unaffected. If you terminate TLS at a reverse proxy, make sure `NEXT_PUBLIC_SITE_URL` reflects the public `https://` URL so the header is emitted.
 
+### Network selector
+
+The selector in the header writes `?network=<name>` to the URL, and links, search and keyboard shortcuts carry it from page to page. It doesn't switch data sources: a deployment always reads the network set by `NEXT_PUBLIC_NETWORK` and its endpoint URLs. When the selection differs from that network, the header says which network's data is on screen.
+
+### Health probes
+
+| Endpoint | Use it for | Checks |
+| --- | --- | --- |
+| `/api/health/live` | Liveness: restart Prism when it fails | Nothing beyond the process itself |
+| `/api/health/ready` | Readiness: send traffic only while it passes | Soroban RPC, Horizon and, when `DATABASE_URL` is set, Postgres |
+
+Don't use the readiness probe for restarts, because restarting Prism can't fix an upstream outage. The Compose healthcheck uses the liveness probe. `/api/health` still returns the readiness report for existing monitors.
+
 ### Rate limits and reverse proxies
 
-Every `/api/*` route except `/api/health` is rate-limited per client: 30 requests per minute, except `/api/contract/[id]/simulate` at 5 per minute. Each route keeps its own counter, so hitting the limit on one route doesn't block the others. Over the limit, the API returns `429` with a `Retry-After` header (in seconds).
+Every `/api/*` route except `/api/health` and its `live` and `ready` probes is rate-limited per client: 30 requests per minute, except `/api/contract/[id]/simulate` at 5 per minute. Each route keeps its own counter, so hitting the limit on one route doesn't block the others. Over the limit, the API returns `429` with a `Retry-After` header (in seconds).
+
+When Horizon or the Soroban RPC node answers `429` or `503` with its own `Retry-After`, Prism stops calling that upstream until the time is up (at most 5 minutes). API requests that need it meanwhile get `503` with a `Retry-After` header.
 
 **How a client is identified.** Prism has no trusted-proxy setting. It takes the **first (leftmost) entry of the `X-Forwarded-For` header** as the client's address, and uses nothing else, not even the socket address. This has three consequences:
 

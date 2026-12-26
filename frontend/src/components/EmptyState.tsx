@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 
 export type EmptyStateIcon = "storage" | "events" | "invocations" | "search";
 
