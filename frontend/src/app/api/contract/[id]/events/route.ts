@@ -4,6 +4,7 @@ import { parsePageRequest } from "@/lib/history-cursor";
 import { parseHistoryRange } from "@/lib/history-range";
 import { parseSortParams, type SortDirection } from "@/lib/sort-params";
 import { EVENT_API_DEFAULT_LIMIT, EVENT_PAGE_SIZE } from "@/lib/contract-lists";
+import { parseEventFilters, filterEventsByTopics } from "@/lib/event-filter";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
@@ -124,6 +125,11 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const { sort, error: sortError } = parseSortParams(url, SORT_KEYS);
   if (sortError) {
     return apiError(400, "INVALID_SORT", sortError, { headers: cors });
+  }
+
+  const { filters, error: filterError } = parseEventFilters(url);
+  if (filterError) {
+    return apiError(400, "INVALID_FILTER", filterError, { headers: cors });
   }
 
   const { items, nextCursor, error } = await getContractEventsPage(params.id, { ...request, range });

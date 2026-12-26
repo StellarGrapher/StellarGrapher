@@ -56,6 +56,12 @@ or reordered across runs. Without an indexer the RPC node's retention
 window cannot be paged, so one page is returned and `nextCursor` is always
 `null`.
 
+Repeat `topic=<text>` to keep only events whose event name (`topic[0]`)
+contains any of the given values, ignoring case. Filtering applies to the page
+returned, not across pages. A request may carry at most 5 `topic` filters, each
+1 to 128 characters; more, or a blank or oversized one, returns `400` with code
+`INVALID_FILTER`.
+
 ## Live event stream
 
 `GET /api/contract/[id]/events/stream` is a Server-Sent Events stream. It sends
