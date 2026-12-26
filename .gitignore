@@ -2,6 +2,7 @@ node_modules/
 .next/
 .env
 .env.local
+.env.production
 dist/
 next-env.d.ts
 *.tsbuildinfo

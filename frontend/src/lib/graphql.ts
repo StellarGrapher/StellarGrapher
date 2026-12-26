@@ -23,6 +23,9 @@ import { isValidContractId, isValidTxHash } from "./route-params";
 
 const DEFAULT_PAGE_SIZE = 25;
 
+/** Longest `type` or `topic` filter an event query may take. */
+const MAX_EVENT_FILTER_LENGTH = 128;
+
 /** Bounds on one request: aliases would otherwise let it run any number of database queries. */
 const MAX_TOKENS = 2000;
 const MAX_FIELDS_RESOLVED = 10;
@@ -204,6 +207,20 @@ function checkScope(args: Args) {
   }
 }
 
+/** A blank filter would match nothing and fail silently, so reject it explicitly. */
+function checkEventFilters({ type, topic }: Args) {
+  for (const [name, value] of [["type", type], ["topic", topic]] as const) {
+    if (value == null) continue;
+    const text = String(value);
+    if (text.trim() === "") {
+      throw badInput("INVALID_PARAMETER", `${name} must not be blank`);
+    }
+    if (text.length > MAX_EVENT_FILTER_LENGTH) {
+      throw badInput("INVALID_PARAMETER", `${name} must be at most ${MAX_EVENT_FILTER_LENGTH} characters`);
+    }
+  }
+}
+
 const rootValue = {
   contracts: (args: Args, context: Context) => {
     countField(context);
@@ -213,6 +230,7 @@ const rootValue = {
   events: (args: Args, context: Context) => {
     countField(context);
     checkScope(args);
+    checkEventFilters(args);
     return queryIndexedEvents(args, toPageRequest(args));
   },
   invocations: (args: Args, context: Context) => {
