@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import CopyButton from '@/components/CopyButton';
 import RecentlyViewed from '@/components/RecentlyViewed';
 import TransactionList from '@/components/TransactionList';
@@ -35,8 +36,22 @@ function Identifier({ value, label }: { value: string; label: string }) {
 export default function ExplorerPage() {
   const [contracts, setContracts] = useState<ContractEntry[]>([]);
   const [accounts, setAccounts] = useState<AccountEntry[]>([]);
-  const [query, setQuery] = useState('');
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // The filter lives in `?q=` (the param /search uses) so a network switch, which
+  // keeps the other query params, carries it across.
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [loading, setLoading] = useState(true);
+
+  function handleQueryChange(value: string) {
+    setQuery(value);
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set('q', value);
+    else params.delete('q');
+    const search = params.toString();
+    router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -89,7 +104,7 @@ export default function ExplorerPage() {
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => handleQueryChange(e.target.value)}
           placeholder="Filter by contract ID, tx hash, or address"
           aria-label="Filter identifiers"
           className="w-full max-w-md rounded border border-gray-300 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
@@ -118,6 +133,7 @@ export default function ExplorerPage() {
             ) : (
               <div className="max-h-[28rem] overflow-auto rounded border border-gray-200">
                 <table className="w-full border-collapse text-left">
+                  <caption className="sr-only">Contracts</caption>
                   <thead className="sticky top-0 z-10 bg-white shadow-sm">
                     <tr className="border-b border-gray-200">
                       <th scope="col" className="px-4 py-3 text-sm font-medium">
@@ -155,6 +171,7 @@ export default function ExplorerPage() {
             ) : (
               <div className="max-h-[28rem] overflow-auto rounded border border-gray-200">
                 <table className="w-full border-collapse text-left">
+                  <caption className="sr-only">Accounts</caption>
                   <thead className="sticky top-0 z-10 bg-white shadow-sm">
                     <tr className="border-b border-gray-200">
                       <th scope="col" className="px-4 py-3 text-sm font-medium">

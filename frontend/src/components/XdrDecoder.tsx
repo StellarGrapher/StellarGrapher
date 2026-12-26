@@ -1,10 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { decodeXdrAction } from "@/lib/actions";
 import type { XdrDecodeResult } from "@/lib/xdr";
+import CopyButton from "@/components/CopyButton";
 
 type DecodeState = XdrDecodeResult | { error: string } | null;
+
+/**
+ * The decoded output as plain text, one `Label: value` per line, for pasting
+ * into a ticket or a chat. Mirrors what's on screen, including the partial case.
+ */
+function toPlainText(result: XdrDecodeResult): string {
+  const header = `Type: ${result.type}`;
+  if (result.partial) {
+    return `${header}\nPartially decoded: fields could not be read.`;
+  }
+  return [header, ...result.fields.map((field) => `${field.label}: ${field.value}`)].join("\n");
+}
 
 interface Props {
   /** Blob from the ?input= query param, so a decode can be linked to. */
@@ -23,6 +36,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
   const [input, setInput] = useState(initialInput);
   const [result, setResult] = useState<DecodeState>(initialResult);
   const [pending, startTransition] = useTransition();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   /**
    * Keep the address bar in step with what's on screen, so a decode can be
@@ -58,6 +72,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
     <div>
       <form onSubmit={handleSubmit}>
         <textarea
+          ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           spellCheck={false}
@@ -86,7 +101,21 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
       {result && (
         <div className="mt-5">
           {"error" in result ? (
-            <p className="text-prism-red text-sm">{result.error}</p>
+            // Recoverable: the input is still in the textarea, so the reader can
+            // fix it and resubmit. This button moves focus there from the result.
+            <div role="alert" className="rounded-xl border border-prism-border bg-prism-surface p-5">
+              <p className="text-prism-red text-sm break-words">{result.error}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  textareaRef.current?.focus();
+                  textareaRef.current?.select();
+                }}
+                className="mt-3 border border-prism-border px-4 py-2 rounded-lg text-xs font-medium text-prism-muted hover:text-prism-strong transition"
+              >
+                Edit input
+              </button>
+            </div>
           ) : (
             <div className="rounded-xl border border-prism-border bg-prism-surface p-5">
               <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -98,11 +127,13 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
                   {result.type}
                 </span>
                 <span className="text-xs text-prism-muted">detected type</span>
-                {result.partial && (
-                  <span className="text-xs font-medium px-2 py-0.5 rounded border border-prism-red text-prism-red">
-                    Partial
-                  </span>
-                )}
+                <div className="ml-auto">
+                  <CopyButton
+                    value={toPlainText(result)}
+                    what="decoded output"
+                    text="Copy as text"
+                  />
+                </div>
               </div>
               {result.partial ? (
                 <p className="text-xs text-prism-red">
@@ -112,7 +143,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
               ) : (
                 <dl className="space-y-3">
                   {result.fields.map((field) => (
-                    <div key={field.label} className="grid grid-cols-[10rem_1fr] gap-3 items-start">
+                    <div key={field.label} className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-1 sm:gap-3 items-start">
                       <dt className="text-xs text-prism-muted">{field.label}</dt>
                       <dd className="text-xs font-mono break-all whitespace-pre-wrap">{field.value}</dd>
                     </div>

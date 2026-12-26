@@ -7,6 +7,7 @@ let pool: Pool | undefined;
 /** pg's own defaults, pinned here so the pool behaves the same across pg upgrades. */
 const DEFAULT_POOL_MAX = 10;
 const DEFAULT_IDLE_TIMEOUT_MS = 10_000;
+const DEFAULT_QUERY_TIMEOUT_MS = 10_000;
 
 type EnvLike = Record<string, string | undefined>;
 
@@ -35,7 +36,7 @@ function parseSsl(raw: string | undefined): PoolConfig["ssl"] {
 
 /** Build the pool's config from an environment, defaulting to pg's values. */
 export function poolConfigFromEnv(env: EnvLike): PoolConfig {
-  return {
+  const config: PoolConfig = {
     connectionString: env.DATABASE_URL,
     max: parsePositiveInt("DATABASE_POOL_MAX", env.DATABASE_POOL_MAX, DEFAULT_POOL_MAX),
     idleTimeoutMillis: parsePositiveInt(
@@ -45,6 +46,24 @@ export function poolConfigFromEnv(env: EnvLike): PoolConfig {
     ),
     ssl: parseSsl(env.DATABASE_SSL),
   };
+  if (env.DATABASE_QUERY_TIMEOUT_MS?.trim()) {
+    config.query_timeout = parsePositiveInt(
+      "DATABASE_QUERY_TIMEOUT_MS",
+      env.DATABASE_QUERY_TIMEOUT_MS,
+      DEFAULT_QUERY_TIMEOUT_MS
+    );
+  }
+  return config;
+}
+
+/** Stable classifier used by API routes for Postgres statement timeouts. */
+export function isDatabaseTimeoutError(error: unknown): boolean {
+  if (!error) return false;
+  const record = error as { code?: unknown; name?: unknown; message?: unknown };
+  if (record.code === "57014" || record.code === "QUERY_TIMEOUT") return true;
+  const name = typeof record.name === "string" ? record.name : "";
+  const message = typeof record.message === "string" ? record.message : String(error);
+  return /timeout/i.test(name) || /statement timeout|query timeout|canceling statement due to statement timeout/i.test(message);
 }
 
 /** Whether a Postgres-backed indexer is configured for this deployment (see indexer/). */
