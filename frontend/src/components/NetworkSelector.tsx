@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { NETWORKS, type StellarNetwork } from "@/lib/config";
+import { DISCARD_INPUT_MESSAGE, hasUnsavedInput } from "@/lib/unsaved-input";
 
 interface NetworkSelectorProps {
   current: StellarNetwork;
@@ -22,6 +23,8 @@ export function NetworkSelector({ current }: NetworkSelectorProps) {
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const next = e.target.value as StellarNetwork;
+    // Declining leaves the controlled select on the current network.
+    if (hasUnsavedInput() && !window.confirm(DISCARD_INPUT_MESSAGE)) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("network", next);
     router.push(`${pathname}?${params.toString()}`);
