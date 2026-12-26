@@ -12,7 +12,10 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 
 | Method | Path                                   | Description                                                        |
 | ------ | -------------------------------------- | ------------------------------------------------------------------ |
+| `GET`  | `/api/health`                          | Configured network, and status of the RPC, Horizon and Postgres.   |
 | `GET`  | `/api/health`                          | Status of the RPC, Horizon and Postgres components.                |
+| `GET`  | `/api/health/live`                     | Liveness probe: the process is running.                            |
+| `GET`  | `/api/health/ready`                    | Readiness probe: the same report as `/api/health`.                 |
 | `GET`  | `/api/ledger/[seq]`                    | A single ledger by sequence number.                                |
 | `GET`  | `/api/tx/[hash]`                       | A single transaction by hash.                                      |
 | `GET`  | `/api/tx/[hash]/events`                | Contract events one transaction emitted.                           |
@@ -35,7 +38,9 @@ Responses are JSON (the CSV exports excepted). Errors always use the
 
 Paginated endpoints accept `?limit=` and `?cursor=` query parameters; see
 [ADR 0001](../adr/0001-cursor-based-pagination.md) for why pagination is
-cursor-based rather than offset-based.
+cursor-based rather than offset-based. `limit` is clamped to `1` and
+`API_MAX_PAGE_SIZE` (100 by default). Malformed positive-integer configuration
+is rejected instead of silently returning unbounded pages.
 
 ## Contract events
 
@@ -92,6 +97,8 @@ which nginx honours.
 `{ items, nextCursor }`, newest first, and also take `limit` (default 25, at most
 100), `cursor` and the [range filters](#filtering-events-and-invocations).
 `events`, `invocations` and `storageChanges` need a `contractId` or `txHash`.
+The `type` and `topic` filters on `events` must not be blank and are at most 128
+characters; otherwise the answer is `200` with an `INVALID_PARAMETER` error.
 
 ```sh
 curl http://localhost:3000/graphql -H 'Content-Type: application/json' -d '{
@@ -128,6 +135,9 @@ curl -o contract.wasm http://localhost:3000/api/contract/<id>/wasm
 }
 ```
 
+This route requires the indexer and answers `503` with `INDEXER_NOT_CONFIGURED`
+when it is unavailable, or `404` with `ACCOUNT_NOT_FOUND` for an unknown account.
+
 ## Filtering events and invocations
 
 `/api/contract/[id]/events` and `/api/contract/[id]/invocations` (CSV exports
@@ -157,6 +167,21 @@ Without an indexer, a range only searches the RPC node's retention window. A
 time range there searches at most the first 10,000 events in the window, and
 invocations are derived from at most 200 matching events.
 
+## Sorting events and invocations
+
+`/api/contract/[id]/events` and `/api/contract/[id]/invocations` accept `sort`
+and `dir` to reorder the rows within the returned page. Sorting never changes
+which rows a page contains or the `nextCursor`.
+
+| Endpoint      | `sort` allowlist                  |
+| ------------- | --------------------------------- |
+| `events`      | `ledger`, `timestamp`, `topic`    |
+| `invocations` | `ledger`, `timestamp`, `function` |
+
+`dir` is `desc` (default) or `asc` and requires `sort`. Any other `sort` value,
+an unknown `dir`, or a `dir` without `sort` answers `400` with `INVALID_SORT`.
+`format=csv` ignores both parameters.
+
 ## Storage keys
 
 `GET /api/contract/[id]/storage/keys` lists the live storage keys the indexer has
@@ -170,10 +195,8 @@ and `cursor`.
 }
 ```
 
-Without an indexer it answers `503` with `{ "error": "indexer required" }`, which
-does not use the [structured error shape](#errors).
-It requires the indexer and answers `503` without one, or `404` with
-`ACCOUNT_NOT_FOUND` for an unknown account.
+Without an indexer it answers `503` with `INDEXER_NOT_CONFIGURED` and the
+[structured error shape](#errors).
 
 ## Network statistics
 
@@ -186,7 +209,10 @@ It requires the indexer and answers `503` without one, or `404` with
 `tps` (successful and failed transactions) and `avgLedgerCloseMs` are averaged
 over the last 20 ledger intervals. `activeContracts` counts contracts invoked or
 emitting events in the last 17,280 ledgers (about 24 hours), as seen by the
-indexer, and is `null` without one.
+indexer, and is `null` without one. The route sends `public, max-age=6` and a
+weak `ETag` derived from the latest ledger and active-contract count. Send that
+tag in `If-None-Match`; a matching validator answers `304 Not Modified`.
+An indexer database retrieval failure answers `502` without exposing internals.
 
 ## Caching
 
@@ -198,17 +224,30 @@ counts against the rate limit.
 
 ## Health
 
-`GET /api/health` checks the Soroban RPC node, Horizon and the indexer's
+`GET /api/health/live` answers `200` with `{ "status": "ok" }` whenever the
+process is running. It checks nothing else, so use it to decide when to restart
+Prism.
+
+`GET /api/health/ready` checks the Soroban RPC node, Horizon and the indexer's
 Postgres database. It answers `200` when `status` is `ok` and `503` when it is
 `degraded`, with the same body either way:
 
 ```json
-{ "status": "ok", "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" } }
+{ "status": "ok", "network": "testnet", "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" } }
+{
+  "status": "ok",
+  "components": { "rpc": "ok", "horizon": "ok", "db": "not_configured" },
+  "summary": { "total": 3, "ok": 2, "down": 0, "not_configured": 1 },
+  "version": "0.1.0"
+}
 ```
+
+`network` is the network the deployment is configured for (`testnet`, `mainnet`
+or `futurenet`, from `NEXT_PUBLIC_NETWORK`). It isn't read from the endpoints.
 
 A component is `ok`, `down` (failed or took over 3 seconds) or, for `db` without
 a `DATABASE_URL`, `not_configured`, which doesn't degrade the status. Results are
-reused for 5 seconds, and the endpoint isn't rate-limited.
+cached for 5 seconds. `GET /api/health` returns the same report. `summary` counts all three dependencies by status, and `version` identifies the running Prism release. None of the three is rate-limited.
 
 ## Simulation
 
@@ -252,7 +291,46 @@ CI) fails if it is invalid or misses a route.
 Every response carries an `X-Request-ID` header. Send your own (1-128 visible
 ASCII characters) and it is echoed back; otherwise a UUID v4 is generated.
 Server log lines written while handling the request are prefixed with
-`[req:<id>]`, so quote the ID when reporting an error.
+`[req:<id>]`, or carry it as `requestId` when they are JSON, so quote the ID when
+reporting an error.
+
+## Upstream request logs
+
+The server logs every request it makes to Horizon or the Soroban RPC node as one
+JSON object per line, shaped like the indexer's logs:
+
+```json
+{
+  "level": "info",
+  "timestamp": "2026-12-01T12:00:00.000Z",
+  "service": "frontend",
+  "requestId": "0b8f6c1e-...",
+  "msg": "upstream request",
+  "upstream": "horizon",
+  "operation": "/ledgers/4064026",
+  "outcome": "ok",
+  "status": 200,
+  "durationMs": 182
+}
+```
+
+| Field        | Value                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `requestId`  | The `X-Request-ID` of the request being served, or `null` outside one.                     |
+| `upstream`   | `horizon` or `soroban-rpc`.                                                                |
+| `operation`  | The Horizon path, or the RPC method such as `getLedgerEntries`.                            |
+| `outcome`    | `ok`, `not_found` (a 404, which is an ordinary answer) or `error`.                         |
+| `status`     | The HTTP status, or `null` when no response arrived.                                       |
+| `durationMs` | Time until the response, or until the failure. Near 0 when Next.js served it from its cache. |
+| `error`      | The error's name, only when the request threw.                                             |
+
+`error` outcomes have level `warn` and go to stderr; the rest are `info` on
+stdout. For example, to list slow or failed requests:
+
+```sh
+docker compose logs --no-log-prefix frontend |
+  jq -cR 'fromjson? | select(.msg == "upstream request" and (.durationMs > 1000 or .outcome == "error"))'
+```
 
 ## Transaction events
 
@@ -343,6 +421,11 @@ Every `4xx` and `5xx` response has this body. `details` is optional.
 
 Match on `code`; the wording of `message` may change.
 
+A `404` means Horizon or the RPC node positively answered that the record doesn't
+exist. When the upstream is down, times out or fails instead, the answer is a
+`502`: the record may well exist, so retry later rather than treating it as
+missing.
+
 | Code                      | Status | Meaning                                                        |
 | ------------------------- | ------ | -------------------------------------------------------------- |
 | `MISSING_PARAMETER`       | 400    | A required query parameter or body field is absent.            |
@@ -357,20 +440,68 @@ Match on `code`; the wording of `message` may change.
 | `NOT_A_WASM_CONTRACT`     | 400    | `/wasm` was asked about a Stellar Asset Contract.              |
 | `NOT_FOUND`               | 404    | No such API endpoint.                                          |
 | `ACCOUNT_NOT_FOUND`       | 404    | The account doesn't exist.                                     |
-| `CONTRACT_NOT_FOUND`      | 404    | The contract doesn't exist or couldn't be read.                |
+| `CONTRACT_NOT_FOUND`      | 404    | The contract doesn't exist.                                    |
 | `NO_CONTRACT_SPEC`        | 404    | The contract has no spec section.                              |
-| `TRANSACTION_NOT_FOUND`   | 404    | The transaction couldn't be fetched.                           |
-| `LEDGER_NOT_FOUND`        | 404    | The ledger couldn't be fetched.                                |
+| `TRANSACTION_NOT_FOUND`   | 404    | Horizon has no such transaction.                               |
+| `LEDGER_NOT_FOUND`        | 404    | Horizon has no such ledger.                                    |
 | `STORAGE_ENTRY_NOT_FOUND` | 404    | No storage entry exists for that key.                          |
 | `METHOD_NOT_ALLOWED`      | 405    | The endpoint doesn't support that method; see `Allow`.         |
 | `EVENTS_UNAVAILABLE`      | 410    | Neither the RPC node nor the indexer has the transaction's events. |
 | `PAYLOAD_TOO_LARGE`       | 413    | The request body is over the size limit.                       |
 | `RATE_LIMITED`            | 429    | Over the rate limit; `details.retryAfter` is in seconds.       |
+| `REQUEST_CANCELLED`       | 499    | The client disconnected before the response completed.           |
 | `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
-| `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer.                              |
+| `DATABASE_TIMEOUT`        | 504    | A configured Postgres query exceeded its time limit.             |
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer (`503` from account contracts). |
-| `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |
+| `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached or timed out.         |
 | `UPSTREAM_ERROR`          | 502    | Horizon or the RPC node failed to answer the request.          |
+| `UPSTREAM_BUSY`           | 503    | Horizon or the RPC node asked Prism to wait; `details.retryAfter` is in seconds. |
+
+### Representative error responses
+
+Each code above has the same body shape. These examples show what a client
+receives for a few common failures; `message` text is copied from the server and
+may change, so branch on `code` and `status`.
+
+Malformed ledger sequence (`GET /api/ledger/abc`):
+
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{ "error": { "code": "INVALID_LEDGER_SEQUENCE", "message": "Invalid ledger sequence" } }
+```
+
+Well-formed but unknown ledger (`GET /api/ledger/1`):
+
+```http
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+
+{ "error": { "code": "LEDGER_NOT_FOUND", "message": "Ledger not found" } }
+```
+
+Indexer-only endpoint on a deployment without an indexer (`GET /api/account/<id>/contracts`):
+
+```http
+HTTP/1.1 503 Service Unavailable
+Content-Type: application/json
+
+{ "error": { "code": "INDEXER_NOT_CONFIGURED", "message": "Listing deployed contracts requires the indexer" } }
+```
+
+Wrong method (`POST /api/ledger/<seq>`). `Allow` lists the supported methods:
+
+```http
+HTTP/1.1 405 Method Not Allowed
+Allow: GET, OPTIONS
+Content-Type: application/json
+
+{ "error": { "code": "METHOD_NOT_ALLOWED", "message": "Method not allowed. Use GET, OPTIONS." } }
+```
+
+Over the rate limit: see [Rate limiting](#rate-limiting) for the `429` example and
+its `Retry-After` header.
 
 ## Compression
 
@@ -383,8 +514,8 @@ curl --compressed -D - -o /dev/null http://localhost:3000/api/tx/<hash>
 
 ## Rate limiting
 
-Every `/api/*` route except `/api/health` is rate-limited **per client** with a
-fixed-window counter.
+Every `/api/*` route except `/api/health`, `/api/health/live` and
+`/api/health/ready` is rate-limited **per client** with a fixed-window counter.
 Each route keeps its own counter, so exhausting the limit on one route does not
 block the others. Counters live in memory, one set per process.
 
@@ -437,7 +568,19 @@ Retry-After: 42
 ```
 
 `Retry-After` is always an integer number of **seconds** (for example `42`). It
-is only present on `429` responses.
+is only present on `429` responses and on `503` responses with the code
+`UPSTREAM_BUSY`.
+
+### Upstream limits
+
+When Horizon or the Soroban RPC node answers `429` or `503` with a `Retry-After`
+header (seconds or an HTTP date), Prism makes no further calls to it until that
+time has passed, or for 5 minutes if it asks for longer. A request that fails
+because of this gets `503`, the code `UPSTREAM_BUSY` and a `Retry-After` header
+with the seconds left. `/api/contract/[id]/invocations` is an exception: without
+an indexer it answers `200` with an empty list, as it does for any RPC failure.
+Data served from the indexer is unaffected. The wait is kept in memory, per
+process.
 
 ### Recommended retry strategy
 
@@ -453,7 +596,7 @@ function requestWithBackoff(method, path, body):
     loop:
         res = httpRequest(method, path, body)
 
-        if res.status != 429:
+        if res.status != 429 and res has no header "Retry-After":
             return res
 
         # Prefer the server's hint; otherwise exponential back-off with jitter.

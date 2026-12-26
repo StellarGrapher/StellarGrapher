@@ -1,9 +1,12 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
-import { buildFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
+import { memo, useCallback, useEffect, useState } from "react";
+import { buildFeeHistogram, describeFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
 import { formatNumber } from "@/lib/format";
+import { startLedgerPolling } from "@/lib/ledger-polling";
 import type { RecentFees } from "@/lib/horizon";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
+import RefreshButton from "./RefreshButton";
 
 const REFRESH_MS = 6000;
 
@@ -26,50 +29,72 @@ function FeeHistogram() {
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState<number | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const res = await fetch("/api/fees", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const next: RecentFees = await res.json();
-        if (cancelled) return;
-        setData(next);
-        setFailed(false);
-      } catch {
-        // Any earlier data stays on screen.
-        if (!cancelled) setFailed(true);
-      }
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/fees", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setData(await res.json());
+      setFailed(false);
+    } catch {
+      // Any earlier data stays on screen.
+      setFailed(true);
     }
     load();
-    const id = setInterval(load, REFRESH_MS);
+    const stopPolling = startLedgerPolling(load, REFRESH_MS);
     return () => {
       cancelled = true;
-      clearInterval(id);
+      stopPolling();
     };
   }, []);
+  const { poll, refresh, refreshing } = useLiveRefresh(load, REFRESH_MS);
+
+  useEffect(() => {
+    poll();
+  }, [poll]);
+
+  const refreshButton = (
+    <RefreshButton what="transaction fees" refreshing={refreshing} onRefresh={refresh} />
+  );
 
   if (!data) {
     return (
-      <p role="status" className="text-sm text-prism-muted">
-        {failed ? "Couldn't load recent fees. Retrying…" : "Loading recent fees…"}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="text-sm text-prism-muted">
+          {failed ? "Couldn't load recent fees. Retrying…" : "Loading recent fees…"}
+        </p>
+        {refreshButton}
+      </div>
     );
   }
 
   const buckets = buildFeeHistogram(data.fees);
   if (buckets.length === 0) {
-    return <p className="text-sm text-prism-muted">No recent transactions to chart.</p>;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-prism-muted">
+          No recent transactions to chart.{failed && " Refresh failed; showing earlier data."}
+        </p>
+        {refreshButton}
+      </div>
+    );
   }
   const peak = Math.max(...buckets.map((b) => b.count));
+  const description = describeFeeHistogram(data.fees, buckets, data.firstLedger, data.latestLedger);
 
   return (
-    <figure className="rounded-xl border border-prism-border bg-prism-surface p-4">
-      <figcaption className="mb-4 text-xs text-prism-muted">
-        Fee charged per transaction, last {countLabel(data.fees.length)} (ledgers {data.firstLedger}–
-        {data.latestLedger}). Bucket widths grow with the fee.
-        {failed && " Refresh failed; showing earlier data."}
+    <figure
+      className="rounded-xl border border-prism-border bg-prism-surface p-4"
+      aria-describedby="fee-histogram-description"
+    >
+      <figcaption id="fee-histogram-description" className="mb-4 flex items-start justify-between gap-3 text-xs text-prism-muted">
+        <span>
+          Fee charged per transaction, last {countLabel(data.fees.length)} (ledgers {data.firstLedger}–
+          {data.latestLedger}). Bucket widths grow with the fee.
+          {failed && " Refresh failed; showing earlier data."}
+        </span>
+        {refreshButton}
       </figcaption>
+      <p className="sr-only">{description}</p>
 
       <p className="mb-1 text-xs text-prism-muted">Peak: {countLabel(peak)}</p>
       <div className="flex h-48 items-stretch gap-0.5 border-b border-prism-border">

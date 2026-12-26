@@ -1,9 +1,10 @@
-import Link from "next/link";
+import Link from "@/components/NetworkLink";
 import { getLatestLedger, getLedger, isNotFound } from "@/lib/horizon";
 import { formatDate, formatNumber } from "@/lib/format";
 import { notFound } from "next/navigation";
 import DetailRow from "@/components/DetailRow";
 import RecordView from "@/components/RecordView";
+import CompactLedgerOverview from "@/components/CompactLedgerOverview";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,9 @@ export default async function LedgerPage({ params }: Props) {
         </span>
       </nav>
 
-      <div className="rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4">
+      <CompactLedgerOverview ledger={ledger} />
+
+      <div className="hidden md:block rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4">
         <DetailRow label="Hash"           value={ledger.hash} mono />
         <DetailRow label="Closed At"      value={formatDate(ledger.closedAt)} />
         <DetailRow label="Transactions"   value={formatNumber(ledger.transactionCount)} />
