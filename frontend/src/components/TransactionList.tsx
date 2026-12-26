@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./NetworkLink";
 import CopyButton from "@/components/CopyButton";
 import { shortHash } from "@/lib/format";
 import { isNearBottom } from "@/lib/infinite-scroll";
@@ -134,6 +134,7 @@ export default function TransactionList({ query }: Props) {
       >
         {visible.length > 0 && (
           <table className="w-full border-collapse text-left">
+            <caption className="sr-only">Transactions</caption>
             <thead className="sticky top-0 z-10 bg-prism-surface shadow-sm">
               <tr className="border-b border-prism-border">
                 <th scope="col" className="px-4 py-3 text-sm font-medium">

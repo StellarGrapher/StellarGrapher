@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { lookupStorageEntry, parseStorageKeyInput, type StorageKeyKind } from "@/lib/soroban";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
-import { apiError } from "@/lib/api-error";
+import { apiError, redactProviderError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (limited) return limited;
 
   if (!isValidContractId(params.id)) {
-    return NextResponse.json({ error: "Invalid contract ID format" }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format");
   }
 
   const searchParams = new URL(req.url).searchParams;
@@ -39,7 +39,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     }
     return NextResponse.json(entry);
   } catch (err) {
-    return apiError(400, "INVALID_STORAGE_KEY", err instanceof Error ? err.message : "Invalid key");
+    return apiError(400, "INVALID_STORAGE_KEY", redactProviderError(err));
   }
 });
 

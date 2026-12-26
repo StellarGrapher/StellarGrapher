@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
-import { getContractInfo, getContractWasmInfo, getWasmUploadLedger } from "@/lib/soroban";
-import { getContractInfo, getContractWasm, getContractWasmInfo, getWasmUploadLedger, isRpcUnreachableError } from "@/lib/soroban";
+import {
+  getContractInfo,
+  getContractWasm,
+  getContractWasmInfo,
+  getWasmUploadLedger,
+  isRpcUnreachableError,
+} from "@/lib/soroban";
 import { matchesEtag, wasmEtag } from "@/lib/http-cache";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
-import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -42,33 +46,19 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (info.executable !== "wasm") {
     return apiError(400, "NOT_A_WASM_CONTRACT", "This contract has no WASM — it's a Stellar Asset Contract");
   }
-  // An upgrade rewrites the instance entry, so its ledger versions the WASM.
-  const seq = info.lastModifiedLedgerSeq;
-  const etag = seq === undefined ? null : ledgerEtag("wasm", seq);
-  const unchanged = etag && notModified(req, etag);
-  if (unchanged) return unchanged;
-
-  const wasm = await getContractWasmInfo(params.id);
-  if (!wasm) {
-    return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
-  }
-  return NextResponse.json(wasm, { headers: etag ? cacheHeaders(etag) : undefined });
 
   const uploadLedger = info.wasmHash ? await getWasmUploadLedger(info.wasmHash) : null;
-  const etag = uploadLedger === null ? null : wasmEtag(uploadLedger, info.wasmHash!);
+  const etag =
+    uploadLedger !== null && info.wasmHash ? wasmEtag(uploadLedger, info.wasmHash) : null;
   const headers: Record<string, string> = {
     "Cache-Control": CACHE_CONTROL,
+    Vary: "Accept-Encoding",
     ...(etag ? { ETag: etag } : {}),
   };
   if (etag && matchesEtag(req.headers.get("if-none-match"), etag)) {
-    return new Response(null, { status: 304, headers: { ...headers, Vary: "Accept-Encoding" } });
+    return new Response(null, { status: 304, headers });
   }
 
-  const wasm = await getContractWasmInfo(params.id);
-  if (!wasm) {
-    return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
-  }
-  return NextResponse.json(wasm, { headers });
   if (new URL(req.url).searchParams.get("format") === "json") {
     const parsed = await getContractWasmInfo(params.id);
     if (!parsed) return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");

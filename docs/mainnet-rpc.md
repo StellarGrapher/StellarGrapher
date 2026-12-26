@@ -14,7 +14,11 @@ configure a provider, or your own node, for production.
   endpoint's hostname names another network, but it can't detect a mismatch on a
   hostname that gives no hint.
 - It must be an `https://` URL. The Stellar SDK refuses plain HTTP unless told
-  otherwise, and Prism doesn't tell it to.
+  otherwise, and Prism doesn't tell it to. Before going live, run
+  `bash scripts/verify-tls.sh` to check the certificate chain, hostname and expiry of
+  `NEXT_PUBLIC_SOROBAN_RPC_URL`, `NEXT_PUBLIC_HORIZON_URL` and
+  `NEXT_PUBLIC_SITE_URL` (when it is `https://`). It exits non-zero on any
+  failure, so it can run in a deploy check or a cron job.
 - It must answer within 10 seconds, the timeout of every RPC request.
 - It must run an RPC release that supports the current mainnet protocol.
   Transaction events are read from the `events` field of `getTransaction`, which
@@ -97,6 +101,24 @@ SOROBAN_RPC_URLS=https://rpc.example.com,https://rpc-backup.example.net
 
 Use a fresh database when moving an indexer from testnet to mainnet. Rows don't
 record their network, and the old cursor doesn't apply.
+
+## Simulating calls on mainnet
+
+The contract page's **Invoke (simulate)** tool never signs or submits anything,
+on any network. On a mainnet deployment it also explains what submitting the
+call would mean, because a simulation is often the last step before someone
+signs the same call in a wallet or the CLI:
+
+- a submitted call spends real XLM on fees and its state changes are final;
+- the ledger can change between the simulation and the submission, so the real
+  result may differ;
+- simulation doesn't check signatures, so every authorization a wallet asks for
+  still needs reviewing.
+
+After a successful simulation it adds the minimum fee (inclusion plus resource
+fee, in XLM) and how many ledger entries the call would write. Testnet and
+futurenet deployments don't show the notice. It follows `NEXT_PUBLIC_NETWORK`,
+in both standalone and indexed mode.
 
 ## Checking a provider
 
