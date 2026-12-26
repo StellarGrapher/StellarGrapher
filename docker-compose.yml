@@ -60,6 +60,7 @@ services:
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
       DATABASE_IDLE_TIMEOUT_MS: ${DATABASE_IDLE_TIMEOUT_MS:-10000}
       DATABASE_SSL: ${DATABASE_SSL:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-}
     ports:
       - "3000:3000"
     healthcheck:

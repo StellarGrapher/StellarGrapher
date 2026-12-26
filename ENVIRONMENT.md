@@ -67,6 +67,7 @@ Compose reads these from the root `.env` (copy `.env.example` to `.env`).
 | `DATABASE_POOL_MAX`   | no       | `10`    | Passed through to the frontend. |
 | `DATABASE_IDLE_TIMEOUT_MS` | no  | `10000` | Passed through to the frontend. |
 | `DATABASE_SSL`        | no       | `false` | Passed through to the frontend. |
+| `TRUST_PROXY`         | no       | *(unset)* | Passed through to the frontend. Set to `1` only behind a trusted reverse proxy. |
 
 Example root `.env`:
 
@@ -74,6 +75,35 @@ Example root `.env`:
 POSTGRES_PASSWORD=change-me
 NEXT_PUBLIC_NETWORK=testnet
 ```
+
+### Production example
+
+[`.env.production.example`](.env.production.example) is a starting point for a
+mainnet Compose deployment. It holds no secrets. Copy it to `.env`, replace each
+`REPLACE_ME` value and every `example.com` host, and keep the filled-in file out
+of git (`.env` and `.env.production` are ignored).
+
+Before going live:
+
+- Set `POSTGRES_PASSWORD` to a unique value. Compose otherwise falls back to
+  `prism`.
+- Point `NEXT_PUBLIC_NETWORK`, `NEXT_PUBLIC_SOROBAN_RPC_URL` and
+  `NEXT_PUBLIC_HORIZON_URL` at a mainnet provider, as described in
+  [docs/mainnet-rpc.md](docs/mainnet-rpc.md). Rebuild the frontend after changing
+  them, because they are baked in at build time.
+- Put a reverse proxy with TLS in front of the frontend. Compose publishes port
+  `3000` on all interfaces, so block it at the host firewall or change the
+  `ports` mapping to `127.0.0.1:3000:3000`. Then set `NEXT_PUBLIC_SITE_URL` to
+  the public `https://` address and `TRUST_PROXY=1` (see the README's
+  [rate limits and reverse proxies](README.md#rate-limits-and-reverse-proxies)).
+- Keep `DATABASE_SSL=false` with the bundled Postgres. Compose connects the
+  frontend and indexer to it over the internal network. Compose hard-codes the
+  indexer's `DATABASE_URL` to the bundled service, so it cannot use an external
+  database with TLS. Running the indexer outside Compose is the only way to
+  reach one.
+- Compose does not forward the indexer settings in this file. Set indexer
+  options such as `LOG_LEVEL` and `INDEXER_RETENTION_DAYS` in the indexer's own
+  environment, which the table above does not cover.
 
 ## Related
 

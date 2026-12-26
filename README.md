@@ -111,7 +111,7 @@ This runs Postgres, the indexer (`indexer/`), and the frontend together — see 
 
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
 
-For a mainnet deployment, see the [production RPC provider requirements](./docs/mainnet-rpc.md). Page titles and social cards name the network set by `NEXT_PUBLIC_NETWORK`.
+For a mainnet deployment, copy [`.env.production.example`](./.env.production.example) to `.env` and follow the [production example](./ENVIRONMENT.md#production-example). Then see the [production RPC provider requirements](./docs/mainnet-rpc.md). Page titles and social cards name the network set by `NEXT_PUBLIC_NETWORK`.
 
 ### Content-Security-Policy
 
