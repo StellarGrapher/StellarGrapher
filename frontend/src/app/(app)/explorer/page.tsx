@@ -133,6 +133,7 @@ export default function ExplorerPage() {
             ) : (
               <div className="max-h-[28rem] overflow-auto rounded border border-gray-200">
                 <table className="w-full border-collapse text-left">
+                  <caption className="sr-only">Contracts</caption>
                   <thead className="sticky top-0 z-10 bg-white shadow-sm">
                     <tr className="border-b border-gray-200">
                       <th scope="col" className="px-4 py-3 text-sm font-medium">
@@ -170,6 +171,7 @@ export default function ExplorerPage() {
             ) : (
               <div className="max-h-[28rem] overflow-auto rounded border border-gray-200">
                 <table className="w-full border-collapse text-left">
+                  <caption className="sr-only">Accounts</caption>
                   <thead className="sticky top-0 z-10 bg-white shadow-sm">
                     <tr className="border-b border-gray-200">
                       <th scope="col" className="px-4 py-3 text-sm font-medium">
