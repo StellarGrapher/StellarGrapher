@@ -5,8 +5,9 @@ import { rateLimitRequest } from "@/lib/rate-limit";
 import { readCappedBody } from "@/lib/request-body";
 import { isValidContractId } from "@/lib/route-params";
 import type { ContractTypeDef } from "@/types";
-import { apiError } from "@/lib/api-error";
+import { apiError, redactProviderError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { UpstreamBusyError } from "@/lib/upstream-retry";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +77,7 @@ export const POST = apiRoute(async (req: Request, { params }: Params) => {
   if (limited) return limited;
 
   if (!isValidContractId(params.id)) {
-    return NextResponse.json({ error: "Invalid contract ID format" }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format");
   }
 
   const raw = await readCappedBody(req, MAX_BODY_BYTES);
@@ -118,7 +119,8 @@ export const POST = apiRoute(async (req: Request, { params }: Params) => {
     const gas = extractGasEstimate(result);
     return NextResponse.json(gas ? { ...result, gas } : result);
   } catch (err) {
-    return apiError(400, "INVALID_ARGUMENTS", err instanceof Error ? err.message : "Invalid arguments");
+    if (err instanceof UpstreamBusyError) return apiError(502, "UPSTREAM_ERROR", err.message);
+    return apiError(400, "INVALID_ARGUMENTS", redactProviderError(err));
   }
 });
 

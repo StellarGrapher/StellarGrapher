@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   backoffDelay,
   commitPage,
+  createRpcServer,
   healthReport,
   isIndexedContract,
   parseContractIds,
@@ -23,6 +24,37 @@ describe("contract ID filtering", () => {
     expect(filter).toEqual(new Set([firstContract, secondContract]));
     expect(isIndexedContract(firstContract, filter)).toBe(true);
     expect(isIndexedContract(`C${"C".repeat(55)}`, filter)).toBe(false);
+  });
+});
+
+describe("createRpcServer", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns the answer of an endpoint that responds in time", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ jsonrpc: "2.0", id: 1, result: { status: "healthy" } }))
+    );
+    const health = await createRpcServer("https://rpc.example.com", 1_000).getHealth();
+    expect(health.status).toBe("healthy");
+  });
+
+  it("fails a request the endpoint never answers", async () => {
+    // Settles only when the request is aborted, like a connection that hangs.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_, reject) => {
+            init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          })
+      )
+    );
+    await expect(createRpcServer("https://rpc.example.com", 20).getHealth()).rejects.toThrow(
+      /timeout of 20 ?ms exceeded/
+    );
   });
 });
 

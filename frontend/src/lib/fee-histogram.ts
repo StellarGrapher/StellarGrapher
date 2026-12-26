@@ -41,30 +41,21 @@ export function buildFeeHistogram(fees: number[], bucketCount = FEE_BUCKET_COUNT
   return buckets;
 }
 
-/**
- * Plain-text summary of the fee distribution, for screen-reader users who can't
- * read the bars. Null when there are no fees.
- */
-export function summarizeFeeHistogram(fees: number[], buckets: FeeBucket[]): string | null {
-  if (fees.length === 0 || buckets.length === 0) return null;
-  const sorted = [...fees].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const median = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  const low = sorted[0];
-  const high = sorted[sorted.length - 1];
-  // First bucket wins ties, so the reported peak is stable across refreshes.
-  const peak = buckets.reduce((best, b) => (b.count > best.count ? b : best));
-
-  const transactions = `${formatNumber(sorted.length)} transaction${sorted.length === 1 ? "" : "s"}`;
-  const range =
-    low === high
-      ? `every fee is ${formatNumber(low)} stroops`
-      : `fees range from ${formatNumber(low)} to ${formatNumber(high)} stroops`;
-  const peakRange =
-    peak.min === peak.max
-      ? `${formatNumber(peak.min)} stroops`
-      : `${formatNumber(peak.min)}–${formatNumber(peak.max)} stroops`;
-  const peakCount = `${formatNumber(peak.count)} transaction${peak.count === 1 ? "" : "s"}`;
-
-  return `Across ${transactions}, the median fee is ${formatNumber(median)} stroops and ${range}. The most common bucket is ${peakRange}, with ${peakCount}.`;
+/** A plain-text description of the chart for assistive technology. */
+export function describeFeeHistogram(
+  fees: number[],
+  buckets: FeeBucket[],
+  firstLedger: number,
+  latestLedger: number
+): string {
+  if (fees.length === 0) return "No recent transactions to chart.";
+  const peak = buckets.reduce((best, bucket) => (bucket.count > best.count ? bucket : best), buckets[0]);
+  const parts = buckets.map((bucket) => {
+    const range =
+      bucket.min === bucket.max
+        ? `${bucket.min} stroops`
+        : `${bucket.min} through ${bucket.max} stroops`;
+    return `${range}: ${bucket.count} transaction${bucket.count === 1 ? "" : "s"}`;
+  });
+  return `Fee histogram for ${fees.length} transactions across ledgers ${firstLedger} through ${latestLedger}. ${parts.join("; ")}. Peak bucket: ${peak.min === peak.max ? peak.min : `${peak.min} through ${peak.max}`} stroops, ${peak.count} transactions.`;
 }
