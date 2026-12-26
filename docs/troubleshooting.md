@@ -1,7 +1,9 @@
 # Troubleshooting
 
 A guide to the problems self-hosters hit most often, and how to diagnose them.
-Each section lists the symptom, the usual cause, and the fix.
+Each section lists the symptom, the usual cause, and the fix. If the symptom
+doesn't match any section, start with the
+[partial outage guide](./partial-outage-guide.md).
 
 ## Postgres connection refused
 
@@ -29,6 +31,15 @@ and `/api/contract/[id]/storage/full` returns nothing.
 
 See [ENVIRONMENT.md](../ENVIRONMENT.md) for the full variable reference.
 
+## Indexer broken after an upgrade
+
+**Symptom.** After upgrading, the indexer fails on its migrations (Prisma error
+`P3009`), or you need to return to the previous release.
+
+**Fix.** Follow
+[Rolling back a migration](../indexer/README.md#rolling-back-a-migration). Don't
+just start the older release: its code expects the older schema.
+
 ## RPC endpoint returning 429
 
 **Symptom.** Indexer logs show HTTP `429 Too Many Requests` from the Soroban
@@ -47,6 +58,9 @@ several indexers behind one egress IP, can exceed the node's budget.
   (1 s doubling to a 60 s cap) and resets once a poll succeeds, so transient
   429s do not lose data — the cursor only advances after a successful page.
 - Run fewer indexer replicas against the same RPC endpoint.
+
+See [production RPC provider requirements](./mainnet-rpc.md) for sizing a mainnet
+plan.
 
 ## Front-end showing "indexer not available"
 

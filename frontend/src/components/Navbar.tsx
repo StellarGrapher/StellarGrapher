@@ -2,6 +2,7 @@ import Link from "next/link";
 import SearchBar from "./SearchBar";
 import NavLinks from "./NavLinks";
 import { NetworkSelector } from "./NetworkSelector";
+import NetworkLinkButton from "./NetworkLinkButton";
 import FavouritesDropdown from "./FavouritesDropdown";
 import ShortcutsHint from "./ShortcutsHint";
 import { config, type StellarNetwork } from "@/lib/config";
@@ -37,7 +38,10 @@ export default function Navbar() {
           <SearchBar />
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-prism-muted max-w-full sm:shrink-0">
-          <NetworkSelector current={config.network} />
+          <div className="flex items-center gap-2">
+            <NetworkSelector current={config.network} />
+            <NetworkLinkButton current={config.network} siteUrl={config.siteUrl} />
+          </div>
           <NavLinks />
           <FavouritesDropdown />
           <ShortcutsHint />

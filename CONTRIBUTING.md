@@ -48,6 +48,7 @@ npm run dev             # Start indexer in watch mode
 npm run test            # Run tests
 npm run prisma:generate # Generate Prisma client
 npm run prisma:migrate  # Run database migrations
+npm run prisma:rollback # Preview rolling back the latest migration
 npm run build           # Compile TypeScript
 npm run start           # Run compiled output
 ```
@@ -67,6 +68,12 @@ npx prisma migrate dev --name describe_your_change
 This creates `prisma/migrations/<timestamp>_describe_your_change/migration.sql`.
 Review the generated SQL, commit it alongside `schema.prisma`, and run
 `npx prisma generate` so the client types match.
+
+Next to it, add a `down.sql` that undoes the migration, so operators can
+[roll it back](indexer/README.md#rolling-back-a-migration); the tests fail if it
+is missing. Write plain DDL and `INSERT`/`UPDATE`/`DELETE` statements: the script
+runs inside a PL/pgSQL block, so a bare `SELECT` or `CREATE INDEX CONCURRENTLY`
+won't work. Say in a comment which data the rollback loses.
 
 To check locally that nothing is missing before pushing:
 
@@ -431,3 +438,71 @@ Results are streamed to stdout and, in CI, uploaded as workflow artifacts.
 > the backend itself, run the frontend with `TRUST_PROXY=1` behind a proxy that
 > sets a distinct `X-Forwarded-For` per virtual user, or raise the limit in
 > `frontend/src/lib/rate-limit.ts` for the duration of the test.
+
+
+## Production Deployment Checklist
+
+Before deploying Prism to production, verify:
+
+### Security
+- [ ] Change `POSTGRES_PASSWORD` from default value
+- [ ] Configure trusted reverse proxy (nginx/Caddy)
+- [ ] Enable HTTPS with valid SSL certificate
+- [ ] Enable HSTS headers (Strict-Transport-Security)
+- [ ] Review and restrict CORS settings
+- [ ] Set strong session secrets
+
+### Infrastructure
+- [ ] Configure reverse proxy with rate limiting
+- [ ] Verify rate limiting works end-to-end
+- [ ] Set up monitoring on `/api/health` endpoint
+- [ ] Configure alerting for service downtime
+- [ ] Set up log aggregation
+- [ ] Configure automated backups for PostgreSQL
+
+### Performance
+- [ ] Enable response caching where appropriate
+- [ ] Configure CDN for static assets
+- [ ] Verify indexer is running and syncing
+- [ ] Monitor database query performance
+
+### Maintenance
+- [ ] Document rollback procedures
+- [ ] Set up staging environment
+- [ ] Configure automatic security updates
+- [ ] Document incident response procedures
+
+
+
+## Production Deployment Checklist
+
+Before deploying Prism to production, verify:
+
+### Security
+- [ ] Change `POSTGRES_PASSWORD` from default value
+- [ ] Configure trusted reverse proxy (nginx/Caddy)
+- [ ] Enable HTTPS with valid SSL certificate
+- [ ] Enable HSTS headers (Strict-Transport-Security)
+- [ ] Review and restrict CORS settings
+- [ ] Set strong session secrets
+
+### Infrastructure
+- [ ] Configure reverse proxy with rate limiting
+- [ ] Verify rate limiting works end-to-end
+- [ ] Set up monitoring on `/api/health` endpoint
+- [ ] Configure alerting for service downtime
+- [ ] Set up log aggregation
+- [ ] Configure automated backups for PostgreSQL
+
+### Performance
+- [ ] Enable response caching where appropriate
+- [ ] Configure CDN for static assets
+- [ ] Verify indexer is running and syncing
+- [ ] Monitor database query performance
+
+### Maintenance
+- [ ] Document rollback procedures
+- [ ] Set up staging environment
+- [ ] Configure automatic security updates
+- [ ] Document incident response procedures
+

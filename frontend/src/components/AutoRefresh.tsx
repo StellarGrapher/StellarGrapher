@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 interface Props { intervalMs?: number }
@@ -13,11 +13,25 @@ interface Props { intervalMs?: number }
  */
 export default function AutoRefresh({ intervalMs = 6000 }: Props) {
   const router = useRouter();
+  const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
-    const id = setInterval(() => router.refresh(), intervalMs);
+    const id = setInterval(() => {
+      setAnnouncement("Refreshing network data.");
+      router.refresh();
+      setAnnouncement("Network data refreshed.");
+    }, intervalMs);
     return () => clearInterval(id);
   }, [router, intervalMs]);
 
-  return null;
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className="sr-only"
+    >
+      {announcement}
+    </p>
+  );
 }

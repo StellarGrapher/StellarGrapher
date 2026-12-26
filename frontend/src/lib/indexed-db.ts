@@ -536,3 +536,127 @@ export async function getIndexedGaps(): Promise<IndexedGap[]> {
     createdAt: r.createdAt.toISOString(),
   }));
 }
+
+/** A WHERE condition and the values its `?`s stand for. */
+type Filter = [condition: string, ...values: unknown[]];
+
+/**
+ * One page of a history table, newest first, restricted by the filters whose
+ * values were all given. `select`, `table`, `keys` and the conditions are
+ * spliced into the SQL, so they must never come from a request.
+ */
+async function queryHistory(
+  table: string,
+  select: string,
+  filters: Filter[],
+  { limit, before, range }: PageRequest,
+  keys = { ledger: "ledger", id: "id" }
+): Promise<HistoryPage<Record<string, unknown>>> {
+  if (!isIndexerConfigured()) return { items: [], nextCursor: null };
+  const [ledgerFrom, ledgerTo, startTime, endTime] = rangeParams(range);
+  const params: unknown[] = [];
+  const conditions = (
+    [
+      ...filters,
+      [`(${keys.ledger}, ${keys.id}) < (?::bigint, ?::text)`, before?.ledger, before?.id],
+      [`${keys.ledger} >= ?::bigint`, ledgerFrom],
+      [`${keys.ledger} <= ?::bigint`, ledgerTo],
+      [`"createdAt" >= (?::timestamptz AT TIME ZONE 'UTC')`, startTime],
+      [`"createdAt" <= (?::timestamptz AT TIME ZONE 'UTC')`, endTime],
+    ] as Filter[]
+  )
+    .filter(([, ...values]) => values.every((value) => value != null))
+    .map(([condition, ...values]) =>
+      condition.replace(/\?/g, () => `$${params.push(values.shift())}`)
+    );
+
+  const { rows } = await getPool().query(
+    `SELECT ${keys.ledger} AS ledger, ${keys.id} AS id, "createdAt", ${select}
+     FROM "${table}"
+     ${conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : ""}
+     ORDER BY ${keys.ledger} DESC, ${keys.id} DESC
+     LIMIT $${params.push(limit + 1)}`,
+    params
+  );
+  const page = takePage(rows, limit);
+  return {
+    items: page.rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+    nextCursor: page.nextCursor,
+  };
+}
+
+type FilterValues<K extends string> = { [key in K]?: unknown };
+
+/** One page of indexed contract deployments matching every given filter. */
+export function queryIndexedContracts(
+  f: FilterValues<"contractId" | "creator" | "deployerAccountId">,
+  request: PageRequest
+) {
+  return queryHistory(
+    "Contract",
+    `"contractId", creator, "deployerAccountId", "deploymentLedger", "deploymentTxHash", "expiresAtLedger"`,
+    [
+      [`"contractId" = ?`, f.contractId],
+      [`creator = ?`, f.creator],
+      [`"deployerAccountId" = ?`, f.deployerAccountId],
+    ],
+    request,
+    { ledger: `"deploymentLedger"`, id: `"contractId"` }
+  );
+}
+
+/** One page of indexed events matching every given filter. `topic` matches in any position. */
+export function queryIndexedEvents(
+  f: FilterValues<"contractId" | "txHash" | "type" | "topic">,
+  request: PageRequest
+) {
+  return queryHistory(
+    "ContractEventRecord",
+    `"eventId", "contractId", type, topic, value, deployer, salt, "wasmHash", "txHash"`,
+    [
+      [`"contractId" = ?`, f.contractId],
+      [`"txHash" = ?`, f.txHash],
+      [`type = ?`, f.type],
+      [`topic @> ?::jsonb`, f.topic == null ? null : JSON.stringify([f.topic])],
+    ],
+    request
+  );
+}
+
+/** One page of indexed invocations matching every given filter. */
+export function queryIndexedInvocations(
+  f: FilterValues<"contractId" | "txHash" | "functionName" | "sourceAccount" | "successful">,
+  request: PageRequest
+) {
+  return queryHistory(
+    "Invocation",
+    `"txHash", "contractId", "functionName", args, successful, "sourceAccount", "returnValue"`,
+    [
+      [`"contractId" = ?`, f.contractId],
+      [`"txHash" = ?`, f.txHash],
+      [`"functionName" = ?`, f.functionName],
+      [`"sourceAccount" = ?`, f.sourceAccount],
+      [`successful = ?`, f.successful],
+    ],
+    request
+  );
+}
+
+/** One page of the indexed storage change log matching every given filter. */
+export function queryIndexedStorageChanges(
+  f: FilterValues<"contractId" | "txHash" | "durability" | "key" | "changeType">,
+  request: PageRequest
+) {
+  return queryHistory(
+    "StorageChange",
+    `"contractId", durability, "keyDisplay" AS key, "valueDisplay" AS value, "changeType", "txHash"`,
+    [
+      [`"contractId" = ?`, f.contractId],
+      [`"txHash" = ?`, f.txHash],
+      [`durability = ?`, f.durability],
+      [`"keyDisplay" = ?`, f.key],
+      [`"changeType" = ?`, f.changeType],
+    ],
+    request
+  );
+}

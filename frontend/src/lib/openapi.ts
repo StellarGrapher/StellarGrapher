@@ -73,6 +73,8 @@ interface Operation {
   parameters?: object[];
   requestBody?: object;
   ok: Schema;
+  /** Media type of the 200 response, when it isn't JSON. */
+  okType?: string;
   /** Extra media types of the 200 response. */
   alsoReturns?: Record<string, { schema: Schema }>;
   /** Error statuses beyond the 429 and 500 every route can answer with. */
@@ -89,7 +91,10 @@ function operation(op: Operation) {
   };
   const ok = jsonResponse("Success", op.ok);
   const responses: Record<string, object> = {
-    200: { ...ok, content: { ...ok.content, ...op.alsoReturns } },
+    200: {
+      ...ok,
+      content: { [op.okType ?? "application/json"]: { schema: op.ok }, ...op.alsoReturns },
+    },
   };
   for (const [status, description] of Object.entries(errors)) {
     const legacy = op.legacy?.includes(Number(status));
@@ -114,6 +119,45 @@ const badId = "Invalid contract ID format";
 const csv = { "text/csv": { schema: string } };
 
 const paths = {
+  "/api/health": {
+    get: {
+      operationId: "getHealth",
+      tags: ["System"],
+      summary: "Dependency health and Prism version",
+      responses: {
+        200: jsonResponse("All required dependencies are healthy", object({
+          status: oneOfStrings("ok", "degraded"),
+          components: object({
+            rpc: oneOfStrings("ok", "down", "not_configured"),
+            horizon: oneOfStrings("ok", "down", "not_configured"),
+            db: oneOfStrings("ok", "down", "not_configured"),
+          }),
+          summary: object({
+            total: integer,
+            ok: integer,
+            down: integer,
+            not_configured: integer,
+          }),
+          version: string,
+        })),
+        503: jsonResponse("One or more required dependencies are down", object({
+          status: oneOfStrings("ok", "degraded"),
+          components: object({
+            rpc: oneOfStrings("ok", "down", "not_configured"),
+            horizon: oneOfStrings("ok", "down", "not_configured"),
+            db: oneOfStrings("ok", "down", "not_configured"),
+          }),
+          summary: object({
+            total: integer,
+            ok: integer,
+            down: integer,
+            not_configured: integer,
+          }),
+          version: string,
+        })),
+      },
+    },
+  },
   "/api/ledger/{seq}": get({
     operationId: "getLedger",
     tag: "Ledgers",
@@ -246,6 +290,17 @@ const paths = {
       502: "`UPSTREAM_ERROR`",
     },
     legacy: [400],
+  }),
+  "/api/contract/{id}/events/stream": get({
+    operationId: "streamContractEvents",
+    tag: "Contracts",
+    summary: "Live event stream (Server-Sent Events)",
+    description:
+      "Sends an `events` message with `{ events, nextCursor }`, the 50 newest events, on connect and whenever they change. The server ends each stream after five minutes; reconnect to continue. Requires the indexer.",
+    parameters: [contractId],
+    ok: string,
+    okType: "text/event-stream",
+    errors: { 400: "`INVALID_PARAMETER`", 503: "`INDEXER_NOT_CONFIGURED`" },
   }),
   "/api/contract/{id}/invocations": get({
     operationId: "listContractInvocations",

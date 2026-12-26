@@ -12,9 +12,11 @@ interface Props {
   items: InvocationHistoryItem[];
   /** True when no indexer is configured, so the items come from recent RPC events. */
   derivedFromEvents: boolean;
+  /** The active function-name filter, trimmed. Empty when no filter is applied. */
+  filterQuery?: string;
 }
 
-export default function InvocationHistory({ items, derivedFromEvents }: Props) {
+export default function InvocationHistory({ items, derivedFromEvents, filterQuery = "" }: Props) {
   const notice = (
     <>
       <p className="text-xs text-prism-muted mb-3">
@@ -30,6 +32,18 @@ export default function InvocationHistory({ items, derivedFromEvents }: Props) {
       )}
     </>
   );
+
+  if (items.length === 0 && filterQuery !== "") {
+    return (
+      <>
+        {notice}
+        <EmptyState icon="search" title="No matching invocations">
+          No loaded invocations have a function name containing &quot;{filterQuery}&quot;. Clear the filter to see
+          all loaded invocations.
+        </EmptyState>
+      </>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -63,7 +77,8 @@ export default function InvocationHistory({ items, derivedFromEvents }: Props) {
                   item.successful ? "bg-prism-green/20 text-prism-green" : "bg-prism-red/20 text-prism-red"
                 }`}
               >
-                {item.successful ? "ok" : "fail"}
+                <span aria-hidden="true">{item.successful ? "ok" : "fail"}</span>
+                <span className="sr-only">{item.successful ? "Succeeded" : "Failed"}</span>
               </span>
               <span className="min-w-0 font-mono text-prism-accent truncate">{item.functionName ?? "(unknown fn)"}</span>
               <span className="text-prism-muted font-mono text-xs truncate hidden sm:inline">

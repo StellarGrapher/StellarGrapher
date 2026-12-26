@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import { config } from "@/lib/config";
+import { pageMetadata } from "@/lib/page-metadata";
 import "../globals.css";
 import "../print.css";
 import Navbar from "@/components/Navbar";
 import ConfigWarning from "@/components/ConfigWarning";
 import Footer from "@/components/Footer";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import KeyboardShortcutsProvider from "@/components/KeyboardShortcutsProvider";
+import NetworkTitleSync from "@/components/NetworkTitleSync";
 
 export const metadata: Metadata = {
   metadataBase: new URL(config.siteUrl),
-  title: "Prism — Soroban Block Explorer",
-  description: "Open-source block explorer with full Soroban smart contract support for the Stellar network.",
-  openGraph: {
-    title: "Prism Explorer",
-    description: "Explore Stellar transactions, contracts, events, and storage.",
-    type: "website",
-  },
+  ...pageMetadata({
+    title: "Prism — Soroban Block Explorer",
+    description: "Open-source block explorer with full Soroban smart contract support for the Stellar network.",
+  }),
 };
 
 /**
@@ -32,9 +32,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <ServiceWorkerRegister />
         <ConfigWarning />
         <Navbar />
         <KeyboardShortcutsProvider />
+        <NetworkTitleSync />
         <main className="min-h-screen max-w-7xl mx-auto px-4 py-8">
           {children}
         </main>

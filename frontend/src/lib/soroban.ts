@@ -18,6 +18,7 @@ import { config } from "./config";
 import { logger } from "./logger";
 import { parseWasmSections } from "./wasm-sections";
 import { getFeeRates, nonRefundableFee } from "./soroban-fees";
+import { redactProviderError } from "./api-error";
 import { MAX_TTL_IDS } from "./ttl";
 import { isWithinTimeRange, type HistoryRange } from "./history-range";
 import type { HistoryPage, PageRequest } from "./history-cursor";
@@ -447,7 +448,7 @@ async function getContractEventsFromRpc(
   } catch (err) {
     return {
       items: [],
-      error: err instanceof Error ? err.message : String(err),
+      error: redactProviderError(err),
     };
   }
 }
@@ -698,6 +699,6 @@ export async function simulateInvocation(
       },
     };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : String(err) };
+    return { success: false, error: redactProviderError(err) };
   }
 }

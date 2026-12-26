@@ -11,7 +11,11 @@ Unreleased changes live on `main` until a tagged release is cut.
 
 ## [Unreleased]
 
+### Added
+- The contract event topic filter is stored in the URL (`topic`, `anyTopic=1`), so the "Copy link" button shares a filtered view that keeps `network` (#233)
+
 ### Changed
+- Network statistics support `ETag` revalidation; structured API errors are not cacheable, and legacy route errors use the documented structured schema (#269, #270, #271)
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 - **Breaking:** `/api/contract/[id]/wasm` returns the raw `application/wasm` bytecode; the former JSON moved to `?format=json` (#41)
 - **Breaking:** `/api/account/[id]/contracts` items are now `{ contractId, deployedAtLedger, deployedAt }`, and the route answers 503 without an indexer and 404 for an unknown account (#42)
@@ -20,9 +24,18 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- `/api/health` reports dependency status counts and a stable Prism version (#217, #221)
+- Network auto-refresh results are announced accessibly, and ledger statistics mark stale closed-ledger data (#223, #224)
+- `contracts/showcase-token`, a SEP-41 token for verifying token event indexing (#151)
+- A **Copy link** button in the navbar copies a public link to the current page for the selected network (#206)
+- `npm run prisma:rollback` rolls back indexer database migrations, with a documented procedure (#209)
 - `/api/health` reports RPC, Horizon and Postgres status for load balancers and monitoring (#57)
 - Simulation results include a `feeBreakdown` and the `resources` used (#59)
 - `/api/contract/[id]/wasm` is cacheable for an hour and supports `ETag` revalidation (#60)
+- `/graphql` queries indexed contracts, events, invocations and storage (#152)
+- Contract pages stream new events over Server-Sent Events from `/api/contract/[id]/events/stream` (#153)
+- Production RPC provider requirements for mainnet are documented (#192)
+- Page titles, descriptions and social cards name the active Stellar network (#193)
 - `/api/stats/network` reports TPS, average ledger close time, active contract count and the latest ledger (#43)
 - Event and invocation APIs filter by ledger or time range (#45)
 - Contract, WASM, ABI and ledger APIs send ETag and Cache-Control headers and answer 304 (#46)

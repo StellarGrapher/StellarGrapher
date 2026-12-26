@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect } from "react";
 
 const RPC_URL = process.env.NEXT_PUBLIC_SOROBAN_RPC_URL;
 const SELF_HOSTING_DOCS = "https://github.com/prism-explorer/prism#self-hosting";
@@ -18,9 +19,18 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+
   useEffect(() => {
     console.error(error);
   }, [error]);
+
+  const handleRetry = useCallback(() => {
+    if (typeof reset === "function") {
+      reset();
+    }
+    router.refresh();
+  }, [reset, router]);
 
   const message = error.message ?? "";
   const isContractNotFound = /contract.*not found|not found.*contract/i.test(message);
@@ -76,16 +86,18 @@ export default function Error({
         </>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
-          onClick={reset}
-          className="bg-prism-accent text-white px-4 py-2 rounded-lg text-xs font-medium hover:opacity-90 transition"
+          type="button"
+          onClick={handleRetry}
+          aria-label="Retry loading this page"
+          className="bg-prism-accent text-white px-4 py-2 rounded-lg text-xs font-medium hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-prism-accent focus-visible:ring-offset-2"
         >
           Try again
         </button>
         <Link
           href="/explorer"
-          className="border border-prism-border px-4 py-2 rounded-lg text-xs font-medium text-prism-muted hover:text-prism-strong transition"
+          className="border border-prism-border px-4 py-2 rounded-lg text-xs font-medium text-prism-muted hover:text-prism-strong transition focus:outline-none focus-visible:ring-2 focus-visible:ring-prism-accent focus-visible:ring-offset-2"
         >
           Back to the explorer
         </Link>
