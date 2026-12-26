@@ -1,7 +1,9 @@
 # Troubleshooting
 
 A guide to the problems self-hosters hit most often, and how to diagnose them.
-Each section lists the symptom, the usual cause, and the fix.
+Each section lists the symptom, the usual cause, and the fix. If the symptom
+doesn't match any section, start with the
+[partial outage guide](./partial-outage-guide.md).
 
 ## Postgres connection refused
 
