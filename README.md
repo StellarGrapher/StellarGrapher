@@ -260,6 +260,7 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | [docs/mainnet-rpc.md](./docs/mainnet-rpc.md) | What a production mainnet RPC provider must support. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
 | [docs/browser-support.md](./docs/browser-support.md) | Which browsers and versions the explorer supports, and how that is tested. |
+| [docs/data-provenance.md](./docs/data-provenance.md) | Where each explorer view's data comes from, and how fresh it can be. |
 | [docs/partial-outage-guide.md](./docs/partial-outage-guide.md) | Operator steps for finding which dependency is failing during a partial outage. |
 | [ENVIRONMENT.md](./ENVIRONMENT.md) | Every environment variable, with defaults. |
 | [GLOSSARY.md](./GLOSSARY.md) | Soroban and Stellar terms in plain language. |
