@@ -103,6 +103,15 @@ jobs:
       - run: node --test scripts/
       - run: node scripts/check-example-secrets.mjs
 
+  markdown-links:
+    name: Check local Markdown links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Fails when a tracked Markdown file links to a local file that does not
+      # exist. Uses only Node built-ins, so no install step.
+      - run: node scripts/check-markdown-links.mjs
+
   docker:
     name: Docker Images & Compose Config
     runs-on: ubuntu-latest

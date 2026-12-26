@@ -106,6 +106,14 @@ node scripts/check-example-secrets.mjs  # Scan tracked .env.example and docker-c
 
 CI runs both. A value that looks like a secret (a Stellar `S...` seed, a private key, a token, or a non-placeholder password or `*_TOKEN`/`*_SECRET` value) fails the build. Leave such values empty or use a `${VAR}` placeholder.
 
+### Markdown links (`scripts/check-markdown-links.mjs`)
+
+```bash
+node scripts/check-markdown-links.mjs    # Check local links in tracked *.md files
+```
+
+CI fails when a relative link points at a file or directory that does not exist. External URLs and same-page `#anchors` are not checked. Root-relative links (`/docs/x.md`) resolve from the repository root.
+
 ## Rust / Soroban Contract Contributions
 
 The contracts in `contracts/` are Rust smart contracts targeting Soroban.
