@@ -22,7 +22,8 @@ export default async function SearchPage({ searchParams }: Props) {
     }
   }
 
-  const events = query ? await searchEvents(query) : [];
+  const tooLong = query.length > MAX_SEARCH_QUERY_LENGTH;
+  const events = query && !tooLong ? await searchEvents(query) : [];
   const contractIds = Array.from(new Set(events.map((e) => e.contractId)));
   const ttls = await getContractTtls(contractIds);
   const network = await getNetworkContext();
@@ -33,6 +34,13 @@ export default async function SearchPage({ searchParams }: Props) {
     <div>
       <h1 className="text-2xl font-bold mb-6">Search</h1>
       <SearchBar initialValue={query} />
+      {tooLong && (
+        <div className="mt-8">
+          <EmptyState icon="search" title="Search term too long">
+            Search terms are at most {MAX_SEARCH_QUERY_LENGTH} characters.
+          </EmptyState>
+        </div>
+      )}
       {contractIds.length > 0 && (
         <section className="mt-8">
           <h2 className="text-lg font-semibold mb-3">Matching contracts</h2>
@@ -49,7 +57,7 @@ export default async function SearchPage({ searchParams }: Props) {
           <EventLog events={events} />
         </section>
       )}
-      {query && events.length === 0 && (
+      {query && !tooLong && events.length === 0 && (
         <div className="mt-8">
           <EmptyState
             icon="search"

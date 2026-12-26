@@ -89,8 +89,8 @@ export const GET = apiRoute(async (req: Request) => {
 
   const query = (new URL(req.url).searchParams.get("q") ?? "").trim();
   if (!query) return apiError(400, "MISSING_PARAMETER", "Missing required query param: q");
-  if (query.length > MAX_QUERY_LENGTH) {
-    return apiError(400, "INVALID_PARAMETER", `q must be at most ${MAX_QUERY_LENGTH} characters`);
+  if (query.length > MAX_SEARCH_QUERY_LENGTH) {
+    return apiError(400, "INVALID_PARAMETER", `q must be at most ${MAX_SEARCH_QUERY_LENGTH} characters`);
   }
 
   try {
