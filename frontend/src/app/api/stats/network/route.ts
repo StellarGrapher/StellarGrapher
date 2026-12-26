@@ -4,6 +4,7 @@ import { countIndexedActiveContracts } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,22 @@ export const GET = apiRoute(async (req: Request) => {
   }
 
   const { tps, avgLedgerCloseMs, latestLedger } = throughput;
-  const activeContracts = await countIndexedActiveContracts(latestLedger - ACTIVE_WINDOW_LEDGERS);
-  return NextResponse.json({ tps, avgLedgerCloseMs, activeContracts, latestLedger });
+  let activeContracts: number | null;
+  try {
+    activeContracts = await countIndexedActiveContracts(latestLedger - ACTIVE_WINDOW_LEDGERS);
+  } catch (err) {
+    console.warn("[api] could not fetch active contract count", err);
+    return apiError(502, "UPSTREAM_ERROR", "Could not fetch active contract count");
+  }
+
+  const etag = ledgerEtag("network-stats", latestLedger, activeContracts ?? undefined);
+  const unchanged = notModified(req, etag);
+  if (unchanged) return unchanged;
+
+  return NextResponse.json(
+    { tps, avgLedgerCloseMs, activeContracts, latestLedger },
+    { headers: cacheHeaders(etag) }
+  );
 });
 
 export const { POST, PUT, PATCH, DELETE } = {

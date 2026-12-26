@@ -12,6 +12,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 ## [Unreleased]
 
 ### Changed
+- Network statistics support `ETag` revalidation; structured API errors are not cacheable, and legacy route errors use the documented structured schema (#269, #270, #271)
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 - **Breaking:** `/api/contract/[id]/wasm` returns the raw `application/wasm` bytecode; the former JSON moved to `?format=json` (#41)
 - **Breaking:** `/api/account/[id]/contracts` items are now `{ contractId, deployedAtLedger, deployedAt }`, and the route answers 503 without an indexer and 404 for an unknown account (#42)

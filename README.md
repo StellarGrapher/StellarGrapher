@@ -71,6 +71,23 @@ The repository is three parts: `frontend/` (the explorer itself), `indexer/` (an
 
 The frontend works standalone against public RPC/Horizon endpoints — no database required. That gets you live chain state but is bounded by the RPC node's retention window (~24h) for events/history, and there's no way to enumerate a contract's storage keys via RPC at all (no such method exists). Running the optional `indexer/` service alongside it removes both limits for data observed since the indexer started: full invocation/event history and genuine storage-key enumeration, not just point lookups. It's forward-only by design — no historical backfill from before it started running.
 
+### API caching and errors
+
+Ledger-bound API responses use `Cache-Control: public, max-age=6` and weak
+`ETag` validators. `/api/stats/network` follows the same policy and supports
+`If-None-Match`; matching validators return `304 Not Modified`. Health and
+structured API error responses use `Cache-Control: no-store`. Structured JSON
+API errors use:
+
+```json
+{ "error": { "code": "LEDGER_NOT_FOUND", "message": "Ledger not found" } }
+```
+
+Routes that require the optional indexer return structured
+`INDEXER_NOT_CONFIGURED` errors when it is unavailable. Standalone routes continue
+to use Horizon/RPC data and do not require Postgres. Internal failures do not
+expose implementation details or stack traces.
+
 ---
 
 ## Self-Hosting
