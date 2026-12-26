@@ -38,3 +38,22 @@ export function buildFeeHistogram(fees: number[], bucketCount = FEE_BUCKET_COUNT
   }
   return buckets;
 }
+
+/** A plain-text description of the chart for assistive technology. */
+export function describeFeeHistogram(
+  fees: number[],
+  buckets: FeeBucket[],
+  firstLedger: number,
+  latestLedger: number
+): string {
+  if (fees.length === 0) return "No recent transactions to chart.";
+  const peak = buckets.reduce((best, bucket) => (bucket.count > best.count ? bucket : best), buckets[0]);
+  const parts = buckets.map((bucket) => {
+    const range =
+      bucket.min === bucket.max
+        ? `${bucket.min} stroops`
+        : `${bucket.min} through ${bucket.max} stroops`;
+    return `${range}: ${bucket.count} transaction${bucket.count === 1 ? "" : "s"}`;
+  });
+  return `Fee histogram for ${fees.length} transactions across ledgers ${firstLedger} through ${latestLedger}. ${parts.join("; ")}. Peak bucket: ${peak.min === peak.max ? peak.min : `${peak.min} through ${peak.max}`} stroops, ${peak.count} transactions.`;
+}

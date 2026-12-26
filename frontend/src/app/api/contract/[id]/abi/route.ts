@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/lib/soroban";
+import { getContractInfo, getContractWasmInfo } from "@/lib/soroban";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
+import { rpcFailureResponse } from "@/lib/upstream-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { toContractAbi } from "@/lib/contract-abi";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
@@ -22,14 +23,13 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   try {
     info = await getContractInfo(params.id);
   } catch (err) {
-    if (isRpcUnreachableError(err)) {
-      return apiError(502, "RPC_UNREACHABLE", "RPC unreachable");
-    }
+    const failure = rpcFailureResponse(err);
+    if (failure) return failure;
     throw err;
   }
 
   if (!info) {
-    return apiError(404, "CONTRACT_NOT_FOUND", "Contract not found or unreachable");
+    return apiError(404, "CONTRACT_NOT_FOUND", "Contract not found");
   }
   // Stellar Asset Contracts are built into the protocol: no WASM, so no spec.
   if (info.executable !== "wasm") return noSpec();

@@ -37,6 +37,7 @@ services:
     environment:
       DATABASE_URL: postgresql://prism:${POSTGRES_PASSWORD:-prism}@postgres:5432/prism
       SOROBAN_RPC_URL: ${NEXT_PUBLIC_SOROBAN_RPC_URL:-https://soroban-testnet.stellar.org}
+      SOROBAN_RPC_TIMEOUT_MS: ${SOROBAN_RPC_TIMEOUT_MS:-10000}
       INDEXER_POLL_INTERVAL_MS: "6000"
     logging:
       driver: json-file
@@ -60,20 +61,19 @@ services:
       NEXT_PUBLIC_NETWORK: ${NEXT_PUBLIC_NETWORK:-testnet}
       NEXT_PUBLIC_HORIZON_URL: ${NEXT_PUBLIC_HORIZON_URL:-https://horizon-testnet.stellar.org}
       NEXT_PUBLIC_SOROBAN_RPC_URL: ${NEXT_PUBLIC_SOROBAN_RPC_URL:-https://soroban-testnet.stellar.org}
+      SOROBAN_RPC_TIMEOUT_MS: ${SOROBAN_RPC_TIMEOUT_MS:-10000}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
       DATABASE_URL: ${DATABASE_URL:-postgresql://prism:${POSTGRES_PASSWORD:-prism}@postgres:5432/prism}
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
       DATABASE_IDLE_TIMEOUT_MS: ${DATABASE_IDLE_TIMEOUT_MS:-10000}
+      DATABASE_QUERY_TIMEOUT_MS: ${DATABASE_QUERY_TIMEOUT_MS:-}
+      API_MAX_PAGE_SIZE: ${API_MAX_PAGE_SIZE:-100}
       DATABASE_SSL: ${DATABASE_SSL:-false}
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+      TRUST_PROXY: ${TRUST_PROXY:-}
     ports:
       - "3000:3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/live').then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 5

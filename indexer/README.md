@@ -46,8 +46,9 @@ docker compose up
 | Environment Variable | Default                              | Description                          |
 | -------------------- | ------------------------------------ | ------------------------------------ |
 | `DATABASE_URL`       | *(required)*                         | PostgreSQL connection string         |
-| `SOROBAN_RPC_URL`    | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint to poll        |
+| `SOROBAN_RPC_URL`    | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint to poll. No default with `NODE_ENV=production` (see [startup validation](../ENVIRONMENT.md#startup-validation)) |
 | `SOROBAN_RPC_URLS`   | *(unset)*                            | Comma-separated RPC endpoints; the first is the primary and the rest are failover targets. Overrides `SOROBAN_RPC_URL` |
+| `SOROBAN_RPC_TIMEOUT_MS` | `10000`                          | Milliseconds before one RPC request fails. A timeout counts towards the failover threshold |
 | `SOROBAN_RPC_FAILOVER_THRESHOLD` | `3`                    | Consecutive failures before switching to the next RPC endpoint |
 | `INDEXER_POLL_INTERVAL_MS` | `6000`                         | Milliseconds between poll cycles; must be a positive integer |
 | `HEALTH_PORT`        | `8080`                               | Port for the `GET /healthz` endpoint |
@@ -59,6 +60,54 @@ docker compose up
 | `INDEXER_RETENTION_DAYS` | *(unset — unlimited)*             | Days of events and invocations to keep. A daily task deletes older rows; contracts are never pruned |
 | `SLOW_QUERY_MS`      | `500`                                | Log queries slower than this many milliseconds (params redacted) |
 | `LOG_LEVEL`          | `info`                               | Lowest level written: `debug`, `info`, `warn` or `error`. Unrecognised values fall back to `info` |
+
+## Database Roles
+
+Out of the box, the migrations, the indexer and the frontend all connect as one role. That role owns the tables, so a compromised indexer or frontend can drop them. Docker Compose does this: it creates `prism` as the Postgres superuser and gives it to every service. For a production deployment, split the access into three roles:
+
+| Role | Connects | Privileges |
+| ---- | -------- | ---------- |
+| `prism_migrator` | `prisma migrate deploy`, `npm run prisma:rollback` | Owns the database and the `public` schema. Creates and drops tables. |
+| `prism_indexer` | The indexer's `DATABASE_URL` | Reads and writes indexed rows and cursors. Deletes rows for retention. No DDL. |
+| `prism_frontend` | The frontend's `DATABASE_URL` | `SELECT` on the tables the explorer reads. Read-only. |
+
+Run this once as the current owner, before the first migration on a new database. Replace each `CHANGE_ME` with a generated password:
+
+```sql
+CREATE ROLE prism_migrator LOGIN PASSWORD 'CHANGE_ME';
+CREATE ROLE prism_indexer LOGIN PASSWORD 'CHANGE_ME';
+CREATE ROLE prism_frontend LOGIN PASSWORD 'CHANGE_ME';
+
+-- The migrator owns the database and schema, so every table it creates is its own.
+ALTER DATABASE prism OWNER TO prism_migrator;
+ALTER SCHEMA public OWNER TO prism_migrator;
+GRANT CONNECT ON DATABASE prism TO prism_indexer, prism_frontend;
+GRANT USAGE ON SCHEMA public TO prism_indexer, prism_frontend;
+
+-- Indexer: upserts cursors and dead letters, appends indexed data, and prunes with INDEXER_RETENTION_DAYS.
+GRANT SELECT, INSERT, UPDATE ON "IndexerCursor", "BackfillCursor", "DeadLetterEvent" TO prism_indexer;
+GRANT SELECT, INSERT ON "Contract", "Invocation", "InvocationStorageChange", "ContractEventRecord", "StorageChange", "TokenEvent", "IndexerGap" TO prism_indexer;
+GRANT DELETE ON "Invocation", "InvocationStorageChange", "ContractEventRecord", "TokenEvent", "BackfillCursor" TO prism_indexer;
+GRANT SELECT ON "_prisma_migrations" TO prism_indexer;
+
+-- Frontend: read-only.
+GRANT SELECT ON "Contract", "Invocation", "ContractEventRecord", "StorageChange", "TokenEvent", "IndexerGap" TO prism_frontend;
+```
+
+Then point each service at its own role. Use the migrator's URL for migrations and rollbacks, and the indexer's or frontend's URL everywhere else:
+
+```bash
+DATABASE_URL="postgresql://prism_migrator:...@localhost:5432/prism" npm run prisma:migrate
+DATABASE_URL="postgresql://prism_indexer:...@localhost:5432/prism" npm run dev
+DATABASE_URL="postgresql://prism_frontend:...@localhost:5432/prism" npm run dev   # from frontend/
+```
+
+Two consequences of the split:
+
+- The indexer container runs `prisma migrate deploy` on start. With the indexer's URL it can only read the migration history, so a release that adds a migration makes the indexer fail to start with a permission error. Apply new migrations with the migrator's URL before starting the new release.
+- A database that already has tables is owned by `prism`. Run `REASSIGN OWNED BY prism TO prism_migrator;` in that database, as a superuser, to hand the existing objects over, then run the grants above.
+
+The grants above cover the tables and queries in this release. CI fails if a model in `indexer/prisma/schema.prisma` is missing from the indexer's grants, if a table the frontend queries is missing from the frontend's grants, or if a runtime role gains DDL (`scripts/check-db-roles.test.mjs`). When you add a table, add its grants here in the same change.
 
 ## Rolling Back a Migration
 
@@ -72,7 +121,7 @@ Every migration in `prisma/migrations/` has a `down.sql` that undoes its `migrat
 | `--to <migration>` | Roll back every migration applied after this one, which stays applied |
 | `--confirm` | Actually roll back |
 
-**A rollback deletes data.** Dropping a table or column loses what the indexer stored in it, and only the part still inside the RPC node's retention window can be indexed again. Always take a backup first.
+**A rollback deletes data.** Dropping a table or column loses what the indexer stored in it, and only the part still inside the RPC node's retention window can be indexed again. Always take a backup first; see [Backing up and restoring the indexer database](../docs/postgres-backup.md).
 
 With Docker Compose, from the repository root:
 
@@ -115,6 +164,10 @@ docker compose exec -T postgres pg_restore -U prism -d prism < prism-backup.dump
 ```bash
 npx prisma migrate resolve --rolled-back <migration>
 ```
+
+## Backup and Restore
+
+The database is the only copy of history older than the RPC node's retention window. [docs/postgres-backup.md](../docs/postgres-backup.md) covers taking and scheduling `pg_dump` backups, verifying them, restoring with `pg_restore`, matching the restored schema to a release, and what the indexer does when the restored cursor is older than the node's window.
 
 ## Admin Re-indexing
 

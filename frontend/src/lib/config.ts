@@ -28,6 +28,8 @@ export interface PrismConfig {
   network: StellarNetwork;
   horizonUrl: string;
   sorobanRpcUrl: string;
+  /** How long one Soroban RPC request may take before it fails. */
+  rpcTimeoutMs: number;
   siteUrl: string;
 }
 
@@ -37,6 +39,16 @@ export function parseNetwork(raw: string | undefined): StellarNetwork {
   if (value === "mainnet" || value === "public" || value === "pubnet") return "mainnet";
   if (value === "futurenet") return "futurenet";
   return "testnet";
+}
+
+const DEFAULT_RPC_TIMEOUT_MS = 10_000;
+/** The longest delay a Node timer accepts; anything above fires immediately. */
+const MAX_TIMER_MS = 2_147_483_647;
+
+/** Coerce a raw SOROBAN_RPC_TIMEOUT_MS value, so a bad one can't leave requests unbounded. */
+export function parseRpcTimeoutMs(raw: string | undefined): number {
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 && value <= MAX_TIMER_MS ? value : DEFAULT_RPC_TIMEOUT_MS;
 }
 
 type EnvLike = Record<string, string | undefined>;
@@ -55,6 +67,7 @@ export function resolveConfig(env: EnvLike): PrismConfig {
     network,
     horizonUrl: (env.NEXT_PUBLIC_HORIZON_URL || defaults.horizon).replace(/\/+$/, ""),
     sorobanRpcUrl: (env.NEXT_PUBLIC_SOROBAN_RPC_URL || defaults.rpc).replace(/\/+$/, ""),
+    rpcTimeoutMs: parseRpcTimeoutMs(env.SOROBAN_RPC_TIMEOUT_MS),
     siteUrl: env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   };
 }
