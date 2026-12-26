@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { getContractWasmInfo, simulateInvocation } from "@/lib/soroban";
 import { coerceArgInput } from "@/lib/xdr";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { readCappedBody } from "@/lib/request-body";
 import { isValidContractId } from "@/lib/route-params";
 import type { ContractTypeDef } from "@/types";
-import { apiError } from "@/lib/api-error";
+import { apiError, redactProviderError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { UpstreamBusyError } from "@/lib/upstream-retry";
 
@@ -45,28 +46,6 @@ interface GasEstimate {
 }
 
 /**
- * Read the request body, giving up as soon as it passes `maxBytes` so an
- * oversized body is never buffered in full. Returns null when it is too large.
- */
-async function readCappedBody(req: Request, maxBytes: number): Promise<string | null> {
-  if (!req.body) return "";
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
-
-/**
  * Extract the gas estimation from a `simulateTransaction` result. The Soroban
  * RPC reports resource usage under `cost` (CPU instructions + memory bytes)
  * and `result.footprint` (ledger read/write keys), with the estimated fee in
@@ -98,7 +77,7 @@ export const POST = apiRoute(async (req: Request, { params }: Params) => {
   if (limited) return limited;
 
   if (!isValidContractId(params.id)) {
-    return NextResponse.json({ error: "Invalid contract ID format" }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format");
   }
 
   const raw = await readCappedBody(req, MAX_BODY_BYTES);
@@ -141,7 +120,7 @@ export const POST = apiRoute(async (req: Request, { params }: Params) => {
     return NextResponse.json(gas ? { ...result, gas } : result);
   } catch (err) {
     if (err instanceof UpstreamBusyError) return apiError(502, "UPSTREAM_ERROR", err.message);
-    return apiError(400, "INVALID_ARGUMENTS", err instanceof Error ? err.message : "Invalid arguments");
+    return apiError(400, "INVALID_ARGUMENTS", redactProviderError(err));
   }
 });
 

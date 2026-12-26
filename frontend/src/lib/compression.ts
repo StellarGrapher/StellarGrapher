@@ -32,6 +32,8 @@ export function negotiateEncoding(acceptEncoding: string | null): Encoding | nul
  */
 export async function compressResponse(req: Request, res: Response): Promise<Response> {
   if (!res.body || res.headers.has("Content-Encoding")) return res;
+  // An event stream has no end to wait for.
+  if (res.headers.get("Content-Type")?.startsWith("text/event-stream")) return res;
 
   let body: Buffer = Buffer.from(await res.arrayBuffer());
   const headers = new Headers(res.headers);

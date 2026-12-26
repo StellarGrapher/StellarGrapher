@@ -12,12 +12,15 @@ export interface TransactionFailure {
  * What Horizon's result XDR says about a transaction's outcome.
  *
  * `undecodable` is kept apart from `succeeded` so a page can tell the reader
- * that a failure exists even when its reason can't be read.
+ * that a failure exists even when its reason can't be read. `missing` is kept
+ * apart from `undecodable` too: no result XDR at all means the data never
+ * arrived, which is a different problem from XDR we can't parse.
  */
 export type TransactionFailureResult =
   | { status: "succeeded" }
   | { status: "failed"; failure: TransactionFailure }
-  | { status: "undecodable" };
+  | { status: "undecodable" }
+  | { status: "missing" };
 
 /**
  * Decode why a transaction failed from Horizon's result XDR.
@@ -29,9 +32,12 @@ export type TransactionFailureResult =
  * single message.
  */
 export function decodeTransactionFailure(resultXdrBase64: string): TransactionFailureResult {
+  const base64 = normalizeBase64(resultXdrBase64 ?? "");
+  if (!base64) return { status: "missing" };
+
   let result: xdr.TransactionResult;
   try {
-    result = xdr.TransactionResult.fromXDR(normalizeBase64(resultXdrBase64), "base64");
+    result = xdr.TransactionResult.fromXDR(base64, "base64");
   } catch {
     return { status: "undecodable" };
   }

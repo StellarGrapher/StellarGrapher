@@ -48,6 +48,7 @@ npm run dev             # Start indexer in watch mode
 npm run test            # Run tests
 npm run prisma:generate # Generate Prisma client
 npm run prisma:migrate  # Run database migrations
+npm run prisma:rollback # Preview rolling back the latest migration
 npm run build           # Compile TypeScript
 npm run start           # Run compiled output
 ```
@@ -67,6 +68,12 @@ npx prisma migrate dev --name describe_your_change
 This creates `prisma/migrations/<timestamp>_describe_your_change/migration.sql`.
 Review the generated SQL, commit it alongside `schema.prisma`, and run
 `npx prisma generate` so the client types match.
+
+Next to it, add a `down.sql` that undoes the migration, so operators can
+[roll it back](indexer/README.md#rolling-back-a-migration); the tests fail if it
+is missing. Write plain DDL and `INSERT`/`UPDATE`/`DELETE` statements: the script
+runs inside a PL/pgSQL block, so a bare `SELECT` or `CREATE INDEX CONCURRENTLY`
+won't work. Say in a comment which data the rollback loses.
 
 To check locally that nothing is missing before pushing:
 

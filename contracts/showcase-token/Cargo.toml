@@ -1,0 +1,17 @@
+[package]
+name = "prism-showcase-token"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "A SEP-41 token whose events verify Prism's token event indexing"
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

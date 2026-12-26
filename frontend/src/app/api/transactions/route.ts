@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/api-route";
 import { getTransactionsPage } from "@/lib/horizon";
 import { sorobanOperationTypes } from "@/lib/xdr";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { apiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export const GET = apiRoute(async (req: Request) => {
 
   const cursor = new URL(req.url).searchParams.get("cursor");
   if (cursor !== null && !/^\d{1,20}$/.test(cursor)) {
-    return NextResponse.json({ error: "Invalid cursor" }, { status: 400 });
+    return apiError(400, "INVALID_CURSOR", "Invalid cursor");
   }
 
   try {
@@ -30,6 +31,6 @@ export const GET = apiRoute(async (req: Request) => {
       nextCursor: page.nextCursor,
     });
   } catch {
-    return NextResponse.json({ error: "Couldn't load transactions" }, { status: 502 });
+    return apiError(502, "UPSTREAM_ERROR", "Couldn't load transactions");
   }
 });

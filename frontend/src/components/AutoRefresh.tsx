@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { startLedgerPolling } from "@/lib/ledger-polling";
 
@@ -15,11 +15,25 @@ interface Props { intervalMs?: number }
  */
 export default function AutoRefresh({ intervalMs = 6000 }: Props) {
   const router = useRouter();
+  const [announcement, setAnnouncement] = useState("");
 
   useEffect(
-    () => startLedgerPolling(() => router.refresh(), intervalMs),
+    () => startLedgerPolling(() => {
+      setAnnouncement("Refreshing network data.");
+      router.refresh();
+      setAnnouncement("Network data refreshed.");
+    }, intervalMs),
     [router, intervalMs]
   );
 
-  return null;
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className="sr-only"
+    >
+      {announcement}
+    </p>
+  );
 }

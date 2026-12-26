@@ -59,6 +59,62 @@ docker compose up
 | `INDEXER_RETENTION_DAYS` | *(unset — unlimited)*             | Days of events and invocations to keep. A daily task deletes older rows; contracts are never pruned |
 | `SLOW_QUERY_MS`      | `500`                                | Log queries slower than this many milliseconds (params redacted) |
 
+## Rolling Back a Migration
+
+Only deployments that run the indexer have a database. A standalone frontend has nothing to roll back.
+
+Every migration in `prisma/migrations/` has a `down.sql` that undoes its `migration.sql`. `npm run prisma:rollback` runs those scripts and removes the migrations from Prisma's history, all in one transaction: if any step fails, the database is left unchanged.
+
+| Option | Effect |
+| ------ | ------ |
+| *(none)* | Show what would be rolled back (the latest migration only), without changing anything |
+| `--to <migration>` | Roll back every migration applied after this one, which stays applied |
+| `--confirm` | Actually roll back |
+
+**A rollback deletes data.** Dropping a table or column loses what the indexer stored in it, and only the part still inside the RPC node's retention window can be indexed again. Always take a backup first.
+
+With Docker Compose, from the repository root:
+
+```bash
+# 1. Stop everything that uses the schema. Postgres keeps running.
+docker compose stop indexer frontend
+
+# 2. Back up the database.
+docker compose exec -T postgres pg_dump -U prism -Fc prism > prism-backup.dump
+
+# 3. Check the plan, then run it. Use the release you are rolling back FROM:
+#    older ones don't contain the newer down.sql files.
+docker compose run --rm indexer node dist/rollback.js --to 20261101000000_token_events
+docker compose run --rm indexer node dist/rollback.js --to 20261101000000_token_events --confirm
+
+# 4. Check out the release that matches the restored schema, then rebuild and start it.
+docker compose up -d --build
+```
+
+Don't restart the newer release after step 3: the indexer container runs `prisma migrate deploy` on start, which would apply the migrations again.
+
+Without Docker, stop the indexer and frontend, set `DATABASE_URL`, and run the same steps from `indexer/`:
+
+```bash
+pg_dump -Fc "$DATABASE_URL" > prism-backup.dump
+npm run prisma:rollback -- --to 20261101000000_token_events
+npm run prisma:rollback -- --to 20261101000000_token_events --confirm
+```
+
+If something goes wrong, restore the backup while the indexer and frontend are stopped:
+
+```bash
+docker compose exec -T postgres dropdb -U prism prism
+docker compose exec -T postgres createdb -U prism prism
+docker compose exec -T postgres pg_restore -U prism -d prism < prism-backup.dump
+```
+
+**A migration that failed halfway** is a different case: the indexer won't start and Prisma reports error `P3009`. The rollback command refuses to run until it is cleared. Undo anything the migration left behind, then mark it as rolled back so a fixed version can be applied:
+
+```bash
+npx prisma migrate resolve --rolled-back <migration>
+```
+
 ## Admin Re-indexing
 
 `POST /admin/reindex` re-processes a ledger range without restarting the indexer or moving the live cursor:
