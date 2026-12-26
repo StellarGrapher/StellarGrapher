@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AutoRefresh from "@/components/AutoRefresh";
 import FeeHistogram from "@/components/FeeHistogram";
+import LedgerRefreshStatus from "@/components/LedgerRefreshStatus";
 import LedgerStats from "@/components/LedgerStats";
 import { getLatestLedger } from "@/lib/horizon";
 import { pageMetadata } from "@/lib/page-metadata";
@@ -24,6 +25,7 @@ export default async function StatsPage() {
       ) : (
         <p className="text-sm text-prism-muted">Couldn&apos;t load the latest ledger.</p>
       )}
+      <LedgerRefreshStatus ledger={ledger} />
       <section aria-labelledby="fees-heading" className="space-y-3">
         <h2 id="fees-heading" className="text-lg font-semibold">Transaction fees</h2>
         <FeeHistogram />

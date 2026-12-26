@@ -29,7 +29,7 @@ When a developer deploys a Soroban contract, they need to inspect its storage st
 - Failed transaction debugging with error messages
 
 ### Ledger & Network
-- Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection)
+- Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection); the stats page shows when the ledger was last fetched successfully, and keeps that time if a poll fails
 - Network statistics (TPS, ledger close time, active contracts)
 - Search by transaction hash, contract ID, account address, or ledger sequence
 - Copy a public link to the current page that names the selected network (`?network=`). Set `NEXT_PUBLIC_SITE_URL` so it uses your public address. The parameter labels the link; the data shown always comes from the network the deployment is configured for
