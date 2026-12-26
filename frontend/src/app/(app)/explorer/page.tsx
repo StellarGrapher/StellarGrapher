@@ -107,7 +107,7 @@ export default function ExplorerPage() {
           onChange={(e) => handleQueryChange(e.target.value)}
           placeholder="Filter by contract ID, tx hash, or address"
           aria-label="Filter identifiers"
-          className="w-full max-w-md rounded border border-gray-300 px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="w-full max-w-md rounded border border-gray-300 px-3 py-2 text-sm"
         />
       </header>
 

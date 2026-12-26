@@ -54,7 +54,7 @@ export default function WasmSizeBreakdown({ size, sections }: Props) {
               role="img"
               aria-label={describe(section, size)}
               title={describe(section, size)}
-              className={`h-full min-w-px rounded-sm hover:opacity-80 focus:outline focus:outline-2 focus:outline-prism-strong ${group.color}`}
+              className={`h-full min-w-px rounded-sm hover:opacity-80 ${group.color}`}
               style={{ flexGrow: section.size, flexBasis: 0 }}
             />
           ))

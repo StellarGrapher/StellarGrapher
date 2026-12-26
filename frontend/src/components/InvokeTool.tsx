@@ -104,7 +104,7 @@ export default function InvokeTool({ contractId, functions, types = [], network 
           aria-label="Contract function"
           value={selected}
           onChange={(e) => handleSelect(e.target.value)}
-          className="w-full bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-sm font-mono outline-none focus:border-prism-accent"
+          className="w-full bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-sm font-mono focus:border-prism-accent"
         >
           {functions.map((f) => (
             <option key={f.name} value={f.name}>
@@ -133,7 +133,7 @@ export default function InvokeTool({ contractId, functions, types = [], network 
                       required={!isOptionalType(input.type)}
                       aria-invalid={!!error}
                       aria-describedby={error ? `${inputId}-error` : undefined}
-                      className={`min-w-0 sm:flex-1 bg-prism-bg border rounded-lg px-3 py-2 text-xs font-mono outline-none ${
+                      className={`min-w-0 sm:flex-1 bg-prism-bg border rounded-lg px-3 py-2 text-xs font-mono ${
                         error ? "border-prism-red" : "border-prism-border focus:border-prism-accent"
                       }`}
                       placeholder={placeholderFor(input.type, types)}
