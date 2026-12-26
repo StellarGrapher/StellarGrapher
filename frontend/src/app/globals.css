@@ -46,9 +46,23 @@ code, pre, .mono {
   font-family: "JetBrains Mono", monospace;
 }
 
-/* One keyboard focus indicator for every interactive control, using the accent
-   token so it reads in both themes. :focus-visible keeps it off mouse clicks. */
-:focus-visible {
-  outline: 2px solid rgb(var(--prism-accent));
-  outline-offset: 2px;
+/* Respect the OS "reduce motion" setting: hover transitions and decorative
+   animations are cut to effectively instant. Loading indicators (pulse, spin)
+   still convey state, so they are slowed rather than stopped. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .animate-pulse,
+  .animate-spin {
+    animation-duration: 3s !important;
+    animation-iteration-count: infinite !important;
+  }
 }

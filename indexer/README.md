@@ -46,8 +46,9 @@ docker compose up
 | Environment Variable | Default                              | Description                          |
 | -------------------- | ------------------------------------ | ------------------------------------ |
 | `DATABASE_URL`       | *(required)*                         | PostgreSQL connection string         |
-| `SOROBAN_RPC_URL`    | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint to poll        |
+| `SOROBAN_RPC_URL`    | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint to poll. No default with `NODE_ENV=production` (see [startup validation](../ENVIRONMENT.md#startup-validation)) |
 | `SOROBAN_RPC_URLS`   | *(unset)*                            | Comma-separated RPC endpoints; the first is the primary and the rest are failover targets. Overrides `SOROBAN_RPC_URL` |
+| `SOROBAN_RPC_TIMEOUT_MS` | `10000`                          | Milliseconds before one RPC request fails. A timeout counts towards the failover threshold |
 | `SOROBAN_RPC_FAILOVER_THRESHOLD` | `3`                    | Consecutive failures before switching to the next RPC endpoint |
 | `INDEXER_POLL_INTERVAL_MS` | `6000`                         | Milliseconds between poll cycles; must be a positive integer |
 | `HEALTH_PORT`        | `8080`                               | Port for the `GET /healthz` endpoint |
@@ -58,6 +59,55 @@ docker compose up
 | `ADMIN_TOKEN`        | *(unset — admin API disabled)*       | Bearer token required by `POST /admin/reindex` |
 | `INDEXER_RETENTION_DAYS` | *(unset — unlimited)*             | Days of events and invocations to keep. A daily task deletes older rows; contracts are never pruned |
 | `SLOW_QUERY_MS`      | `500`                                | Log queries slower than this many milliseconds (params redacted) |
+| `LOG_LEVEL`          | `info`                               | Lowest level written: `debug`, `info`, `warn` or `error`. Unrecognised values fall back to `info` |
+
+## Database Roles
+
+Out of the box, the migrations, the indexer and the frontend all connect as one role. That role owns the tables, so a compromised indexer or frontend can drop them. Docker Compose does this: it creates `prism` as the Postgres superuser and gives it to every service. For a production deployment, split the access into three roles:
+
+| Role | Connects | Privileges |
+| ---- | -------- | ---------- |
+| `prism_migrator` | `prisma migrate deploy`, `npm run prisma:rollback` | Owns the database and the `public` schema. Creates and drops tables. |
+| `prism_indexer` | The indexer's `DATABASE_URL` | Reads and writes indexed rows and cursors. Deletes rows for retention. No DDL. |
+| `prism_frontend` | The frontend's `DATABASE_URL` | `SELECT` on the tables the explorer reads. Read-only. |
+
+Run this once as the current owner, before the first migration on a new database. Replace each `CHANGE_ME` with a generated password:
+
+```sql
+CREATE ROLE prism_migrator LOGIN PASSWORD 'CHANGE_ME';
+CREATE ROLE prism_indexer LOGIN PASSWORD 'CHANGE_ME';
+CREATE ROLE prism_frontend LOGIN PASSWORD 'CHANGE_ME';
+
+-- The migrator owns the database and schema, so every table it creates is its own.
+ALTER DATABASE prism OWNER TO prism_migrator;
+ALTER SCHEMA public OWNER TO prism_migrator;
+GRANT CONNECT ON DATABASE prism TO prism_indexer, prism_frontend;
+GRANT USAGE ON SCHEMA public TO prism_indexer, prism_frontend;
+
+-- Indexer: upserts cursors and dead letters, appends indexed data, and prunes with INDEXER_RETENTION_DAYS.
+GRANT SELECT, INSERT, UPDATE ON "IndexerCursor", "BackfillCursor", "DeadLetterEvent" TO prism_indexer;
+GRANT SELECT, INSERT ON "Contract", "Invocation", "InvocationStorageChange", "ContractEventRecord", "StorageChange", "TokenEvent", "IndexerGap" TO prism_indexer;
+GRANT DELETE ON "Invocation", "InvocationStorageChange", "ContractEventRecord", "TokenEvent", "BackfillCursor" TO prism_indexer;
+GRANT SELECT ON "_prisma_migrations" TO prism_indexer;
+
+-- Frontend: read-only.
+GRANT SELECT ON "Contract", "Invocation", "ContractEventRecord", "StorageChange", "TokenEvent", "IndexerGap" TO prism_frontend;
+```
+
+Then point each service at its own role. Use the migrator's URL for migrations and rollbacks, and the indexer's or frontend's URL everywhere else:
+
+```bash
+DATABASE_URL="postgresql://prism_migrator:...@localhost:5432/prism" npm run prisma:migrate
+DATABASE_URL="postgresql://prism_indexer:...@localhost:5432/prism" npm run dev
+DATABASE_URL="postgresql://prism_frontend:...@localhost:5432/prism" npm run dev   # from frontend/
+```
+
+Two consequences of the split:
+
+- The indexer container runs `prisma migrate deploy` on start. With the indexer's URL it can only read the migration history, so a release that adds a migration makes the indexer fail to start with a permission error. Apply new migrations with the migrator's URL before starting the new release.
+- A database that already has tables is owned by `prism`. Run `REASSIGN OWNED BY prism TO prism_migrator;` in that database, as a superuser, to hand the existing objects over, then run the grants above.
+
+The grants above cover the tables and queries in this release. CI fails if a model in `indexer/prisma/schema.prisma` is missing from the indexer's grants, if a table the frontend queries is missing from the frontend's grants, or if a runtime role gains DDL (`scripts/check-db-roles.test.mjs`). When you add a table, add its grants here in the same change.
 
 ## Rolling Back a Migration
 
@@ -71,7 +121,7 @@ Every migration in `prisma/migrations/` has a `down.sql` that undoes its `migrat
 | `--to <migration>` | Roll back every migration applied after this one, which stays applied |
 | `--confirm` | Actually roll back |
 
-**A rollback deletes data.** Dropping a table or column loses what the indexer stored in it, and only the part still inside the RPC node's retention window can be indexed again. Always take a backup first.
+**A rollback deletes data.** Dropping a table or column loses what the indexer stored in it, and only the part still inside the RPC node's retention window can be indexed again. Always take a backup first; see [Backing up and restoring the indexer database](../docs/postgres-backup.md).
 
 With Docker Compose, from the repository root:
 
@@ -115,6 +165,10 @@ docker compose exec -T postgres pg_restore -U prism -d prism < prism-backup.dump
 npx prisma migrate resolve --rolled-back <migration>
 ```
 
+## Backup and Restore
+
+The database is the only copy of history older than the RPC node's retention window. [docs/postgres-backup.md](../docs/postgres-backup.md) covers taking and scheduling `pg_dump` backups, verifying them, restoring with `pg_restore`, matching the restored schema to a release, and what the indexer does when the restored cursor is older than the node's window.
+
 ## Admin Re-indexing
 
 `POST /admin/reindex` re-processes a ledger range without restarting the indexer or moving the live cursor:
@@ -152,7 +206,7 @@ sequenceDiagram
     participant DB as Postgres (Prisma)
     participant H as Health server
 
-    loop every poll (POLL_INTERVAL_MS, or immediately when behind)
+    loop every poll (INDEXER_POLL_INTERVAL_MS, or immediately when behind)
         I->>R: getLatestLedger()
         R-->>I: latest ledger
         I->>R: getTransactions(startLedger=cursor+1, limit=50)
@@ -378,6 +432,61 @@ It returns `200` when the last poll succeeded and `lag` (`latestLedger - cursor`
 
 Default Node.js process metrics are also exposed.
 The indexer also logs its ledger lag every 60 seconds.
+
+## Logs and Retention
+
+The indexer writes one JSON object per line: `level`, `timestamp`, `service` and `msg`, plus context fields. `warn` and `error` go to stderr; everything else goes to stdout. Set `LOG_LEVEL` to choose the lowest level written.
+
+Two kinds of retention are involved, and they are separate:
+
+- **Log lines** are kept by whatever collects them. With `docker compose up`, Docker's `json-file` driver keeps them under `/var/lib/docker/containers/` and rotates each container's file at `max-size: 10m`, keeping `max-file: 5` files. That caps a container at about 50 MB of logs, and the oldest lines are deleted first. `docker compose logs` only shows what is still on disk. For a longer history, ship stdout to a log aggregator (Loki, CloudWatch or similar) and set its retention there.
+- **Indexed data** is the Postgres database. `INDEXER_RETENTION_DAYS` prunes that data. It does not touch logs.
+
+On a host that does not run the compose file, set up rotation with whatever runs the process (systemd journal limits, a container runtime's log driver, or `logrotate` for redirected output). The indexer does not rotate or delete log files itself.
+
+Logs never contain `ADMIN_TOKEN` or `DATABASE_URL`, and slow-query lines redact their parameters. Logs do include each RPC endpoint URL as configured. If a provider puts an API key in that URL, the key is in the logs, so restrict who can read them and their retention accordingly.
+
+## Diagnosing and Resolving Indexer Lag
+
+Lag is `latestLedger - cursor`: how many ledgers the indexer has yet to process. Once caught up, a small lag (a few ledgers) is normal, because the indexer polls every `INDEXER_POLL_INTERVAL_MS`. Lag that keeps growing, or stays above `HEALTH_MAX_LEDGER_LAG`, means the indexer is not keeping up.
+
+### 1. Read the health endpoint
+
+```bash
+curl -s http://localhost:8080/healthz
+```
+
+| What you see | Meaning | Next step |
+| ------------ | ------- | --------- |
+| `"lastPollFailed": true` | The latest poll failed, so the cursor is not moving | Step 3, first row |
+| `"healthy": false`, `"lastPollFailed": false` | Lag is above `HEALTH_MAX_LEDGER_LAG` | Steps 2 and 3 |
+| Connection refused | The process is not running, or `HEALTH_PORT` differs | Check the container or process and its logs |
+
+### 2. Find out whether lag is growing
+
+- **Metrics:** `indexer_lag_ledgers` (see [Metrics Endpoint](#metrics-endpoint)). Falling means catching up, flat and high means stalled, rising means falling behind.
+- **Logs:** a `ledger lag` line is written at most once a minute with `lag`, `latestNetworkLedger` and `lastIndexedLedger`. Each committed page logs `processed through ledger`, so no recent lines of that kind means the cursor has stopped.
+
+```bash
+docker compose logs --since 10m indexer | grep -E 'ledger lag|processed through ledger|poll failed'
+```
+
+### 3. Match the symptom to a cause
+
+| Symptom in logs or health | Likely cause | Fix |
+| ------------------------- | ------------ | --- |
+| `poll failed, retrying` with `retryInMs` growing | RPC is unreachable, erroring or rate-limiting (HTTP `429`) | Test the endpoint with `getHealth`. Add a fallback with `SOROBAN_RPC_URLS`, or use your own node or a higher-limit plan (see [RPC endpoint returning 429](../docs/troubleshooting.md#rpc-endpoint-returning-429)). The indexer retries with backoff and resumes on its own once the RPC recovers. |
+| `RPC endpoint failed repeatedly; switched to fallback` | The primary endpoint failed `SOROBAN_RPC_FAILOVER_THRESHOLD` times in a row | Fix or replace the primary. The indexer switches back when it recovers. |
+| `ledger is before the RPC node's retention window, skipping ahead` or `RPC returned a partial page; recording a gap` | The indexer fell behind the RPC node's retention window, so ledgers were skipped rather than lagging | The skipped ledgers cannot be fetched again from that node. Check `indexer_gaps` (exposed as `historyGaps`). Keep the indexer running so the cursor stays inside the window. |
+| `slow database query` or `database pool wait` warnings, cursor advancing slowly | Postgres is the bottleneck | Check database load, disk and connection count. The slow-query threshold is set by `SLOW_QUERY_MS`. Pages hold a fixed 50 transactions, so batch size is not a tuning option. |
+| Lag stays high and no errors are logged, and `processed through ledger` has stopped | The process is stuck or stopped | Restart it. The cursor is saved on restart, and a page in progress is finished before exit (see [Failure Behaviour](#failure-behaviour)). |
+| Lag is large right after a first start | No cursor existed, so the indexer began at the latest ledger | This is not lag. Set `INDEXER_START_LEDGER` to start earlier, within the RPC retention window, and use `backfill` for history beyond the live start. |
+
+### Tuning notes
+
+- `INDEXER_POLL_INTERVAL_MS` applies only when the indexer is caught up. While behind, it polls back to back, so lowering the interval does not speed up catch-up.
+- `HEALTH_MAX_LEDGER_LAG` changes only what `/healthz` reports (and the Compose healthcheck). It does not change indexing speed, so raising it hides lag rather than fixing it.
+- After a backlog clears, `lag` falls back to a few ledgers and `/healthz` returns `200` again. No manual step is needed.
 
 ## Retention Gap
 
