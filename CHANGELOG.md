@@ -26,6 +26,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- Accessible fee histogram descriptions, configurable API page limits, stable database timeout errors, and request-cancellation handling (#250, #252, #261, #262)
 - On mainnet, the contract simulator explains the fee and state-change risk of submitting the call (#205)
 - Backing up and restoring the indexer's Postgres database is documented (#208)
 - Production environment validation before the frontend and indexer start (#201)

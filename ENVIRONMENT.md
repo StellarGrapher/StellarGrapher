@@ -41,7 +41,9 @@ The frontend runs standalone against public endpoints with only
 | `DATABASE_URL`              | no       | *(unset)*                                 | Postgres connection string. When set, the frontend serves indexer-backed data (full storage enumeration, unbounded history). When unset, it runs standalone against RPC. |
 | `DATABASE_POOL_MAX`         | no       | `10`                                      | Maximum Postgres pool connections. |
 | `DATABASE_IDLE_TIMEOUT_MS`  | no       | `10000`                                   | Close idle pool connections after this many milliseconds. |
+| `DATABASE_QUERY_TIMEOUT_MS` | no       | *(unset)*                                 | Maximum time for one Postgres query in milliseconds. |
 | `DATABASE_SSL`              | no       | `false`                                   | TLS for `DATABASE_URL`: `true` verifies the server certificate, `no-verify` encrypts without verifying, `false` disables TLS. |
+| `API_MAX_PAGE_SIZE`         | no       | `100`                                     | Maximum `limit` accepted by paginated API and GraphQL list endpoints. |
 | `RATE_LIMIT_REDIS_URL`      | no       | *(unset)*                                 | Redis URL for a distributed rate limiter. When set, all instances share one combined limit instead of each enforcing it independently. |
 | `TRUST_PROXY`               | no       | *(unset)*                                 | Set to `1` only behind a trusted reverse proxy to trust the first `X-Forwarded-For` value for per-IP rate limiting. Leave unset otherwise. |
 

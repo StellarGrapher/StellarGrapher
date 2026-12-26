@@ -94,6 +94,7 @@ function operation(op: Operation) {
           503: "`UPSTREAM_BUSY`: Horizon or the RPC node asked Prism to wait; see `Retry-After`",
         }),
     500: "`INTERNAL_ERROR`",
+    504: "`DATABASE_TIMEOUT`",
     ...op.errors,
   };
   const ok = jsonResponse("Success", op.ok);

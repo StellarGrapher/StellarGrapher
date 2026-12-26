@@ -9,8 +9,40 @@ import type { HistoryRange } from "./history-range";
 
 /** The most rows one page may return. */
 export const MAX_PAGE_SIZE = 100;
+export const DEFAULT_MAX_PAGE_SIZE = 100;
 /** Bound pagination cursor input before decoding or logging it. */
 export const MAX_CURSOR_LENGTH = 2048;
+
+type EnvLike = Record<string, string | undefined>;
+
+/** Parse the API page-size limit without silently accepting malformed configuration. */
+export function resolveMaxPageSize(env: EnvLike = process.env): number {
+  const raw =
+    env.API_MAX_PAGE_SIZE ??
+    env.MAX_PAGE_SIZE ??
+    env.PAGE_MAX_SIZE ??
+    env.PRISM_MAX_PAGE_SIZE;
+  if (raw === undefined || raw.trim() === "") return DEFAULT_MAX_PAGE_SIZE;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(
+      `${rawName(env)} must be a positive integer, got ${JSON.stringify(raw)}`
+    );
+  }
+  return value;
+}
+
+/** Convenience alias for callers that need the configured limit directly. */
+export function getMaxPageSize(env: EnvLike = process.env): number {
+  return resolveMaxPageSize(env);
+}
+
+function rawName(env: EnvLike): string {
+  if (env.API_MAX_PAGE_SIZE !== undefined) return "API_MAX_PAGE_SIZE";
+  if (env.MAX_PAGE_SIZE !== undefined) return "MAX_PAGE_SIZE";
+  if (env.PAGE_MAX_SIZE !== undefined) return "PAGE_MAX_SIZE";
+  return "PRISM_MAX_PAGE_SIZE";
+}
 
 export interface HistoryCursor {
   ledger: number;
@@ -59,10 +91,11 @@ function decodeCursor(raw: string): HistoryCursor | null {
  * Returns null when a cursor was given but isn't one encodeCursor produced.
  */
 export function parsePageRequest(url: URL, defaultLimit: number): PageRequest | null {
+  const maxPageSize = resolveMaxPageSize();
   const rawLimit = Number(url.searchParams.get("limit") ?? defaultLimit);
   const limit = Number.isFinite(rawLimit)
-    ? Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(rawLimit)))
-    : defaultLimit;
+    ? Math.min(maxPageSize, Math.max(1, Math.floor(rawLimit)))
+    : Math.min(maxPageSize, Math.max(1, Math.floor(defaultLimit)));
 
   const rawCursor = url.searchParams.get("cursor");
   if (rawCursor === null) return { limit };
