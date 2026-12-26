@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { simulateInvocationAction } from "@/lib/actions";
 import type { ContractFunctionSpec, ContractTypeDef } from "@/types";
 import { describeContractError } from "@/lib/contract-error";
@@ -9,6 +9,7 @@ import { formatNumber } from "@/lib/format";
 import { isOptionalType, validateArg } from "@/lib/arg-validation";
 import type { StellarNetwork } from "@/lib/config";
 import { mainnetInvocationRisks } from "@/lib/invocation-risk";
+import { setUnsavedInput } from "@/lib/unsaved-input";
 
 interface Props {
   contractId: string;
@@ -24,6 +25,14 @@ export default function InvokeTool({ contractId, functions, types = [], network 
   const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const ownerId = useId();
+  const hasInput = Object.values(values).some((v) => v !== "");
+
+  // Lets the network selector warn before typed arguments are discarded.
+  useEffect(() => {
+    setUnsavedInput(ownerId, hasInput);
+    return () => setUnsavedInput(ownerId, false);
+  }, [ownerId, hasInput]);
 
   function handleSelect(name: string) {
     setSelected(name);
@@ -54,8 +63,19 @@ export default function InvokeTool({ contractId, functions, types = [], network 
     }
     const args = fn.inputs.map((input) => ({ value: values[input.name] ?? "", type: input.type }));
     startTransition(async () => {
-      const res = await simulateInvocationAction(contractId, fn.name, args, types);
-      setResult(res);
+      // A transport failure (dropped connection, server restart) rejects the
+      // action instead of returning an error. Letting that throw would reach
+      // the error boundary and unmount this form, losing the typed inputs.
+      // Report it inline so the user can retry with their values intact.
+      try {
+        const res = await simulateInvocationAction(contractId, fn.name, args, types);
+        setResult(res);
+      } catch (err) {
+        setResult({
+          success: false,
+          error: err instanceof Error ? err.message : "Simulation request failed. Your inputs are kept — try again.",
+        });
+      }
     });
   }
 

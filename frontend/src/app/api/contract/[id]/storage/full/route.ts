@@ -15,7 +15,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (limited) return limited;
 
   if (!isValidContractId(params.id)) {
-    return NextResponse.json({ error: "Invalid contract ID format" }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format");
   }
 
   if (!isIndexerConfigured()) {

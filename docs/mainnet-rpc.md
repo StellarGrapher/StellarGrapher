@@ -14,7 +14,11 @@ configure a provider, or your own node, for production.
   endpoint's hostname names another network, but it can't detect a mismatch on a
   hostname that gives no hint.
 - It must be an `https://` URL. The Stellar SDK refuses plain HTTP unless told
-  otherwise, and Prism doesn't tell it to.
+  otherwise, and Prism doesn't tell it to. Before going live, run
+  `bash scripts/verify-tls.sh` to check the certificate chain, hostname and expiry of
+  `NEXT_PUBLIC_SOROBAN_RPC_URL`, `NEXT_PUBLIC_HORIZON_URL` and
+  `NEXT_PUBLIC_SITE_URL` (when it is `https://`). It exits non-zero on any
+  failure, so it can run in a deploy check or a cron job.
 - It must answer within 10 seconds, the timeout of every RPC request.
 - It must run an RPC release that supports the current mainnet protocol.
   Transaction events are read from the `events` field of `getTransaction`, which

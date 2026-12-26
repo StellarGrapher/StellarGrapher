@@ -1,6 +1,7 @@
 import type { AccountRecord, LedgerRecord, TransactionRecord } from "@/types";
 import { config } from "./config";
 import { logger } from "./logger";
+import { noteUpstreamFailure, upstreamBusy } from "./upstream-retry";
 
 const BASE_URL = config.horizonUrl;
 
@@ -28,12 +29,20 @@ export function isNotFound(error: unknown): boolean {
 const REVALIDATE_SHORT = 10;
 const REVALIDATE_FINALIZED = 300;
 
+/** Throws while Horizon's last `Retry-After` is still running. */
+function assertReady(path: string): void {
+  const busy = upstreamBusy("Horizon");
+  if (busy) throw new HorizonError(429, path, busy.message);
+}
+
 async function get<T>(path: string, revalidate = REVALIDATE_SHORT): Promise<T> {
+  assertReady(path);
   const res = await fetch(`${BASE_URL}${path}`, {
     next: { revalidate },
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
+    noteUpstreamFailure("Horizon", res);
     const detail = await problemDetail(res);
     // A 404 is an ordinary answer ("no such record"), so it stays out of the log.
     if (res.status !== 404) logger.error(`Horizon ${res.status} for ${path}: ${detail ?? "no detail"}`);
@@ -57,8 +66,12 @@ async function problemDetail(res: Response): Promise<string | undefined> {
 
 /** Throws unless Horizon answers its root endpoint. */
 export async function checkHorizonHealth(): Promise<void> {
+  assertReady("/");
   const res = await fetch(`${BASE_URL}/`, { cache: "no-store", signal: AbortSignal.timeout(3_000) });
-  if (!res.ok) throw new HorizonError(res.status, "/");
+  if (!res.ok) {
+    noteUpstreamFailure("Horizon", res);
+    throw new HorizonError(res.status, "/");
+  }
 }
 
 // Horizon's JSON as it actually arrives. Worth spelling out rather than

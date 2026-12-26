@@ -4,6 +4,7 @@ import { coerceArgInput, decodeAnyXdr, type XdrDecodeResult } from "./xdr";
 import {
   lookupStorageEntry,
   parseStorageKeyInput,
+  RpcError,
   simulateInvocation,
   type StorageKeyKind,
   type SimulationResult,
@@ -23,6 +24,9 @@ export async function lookupStorageKeyAction(
     const entry = await lookupStorageEntry(contractId, key, durability);
     return entry ?? { error: "No entry found — check the key type/durability, or it may not exist." };
   } catch (err) {
+    if (err instanceof RpcError) {
+      return { error: "The Soroban RPC node didn't answer, so the key couldn't be checked. Try again shortly." };
+    }
     return { error: err instanceof Error ? err.message : "Invalid key." };
   }
 }

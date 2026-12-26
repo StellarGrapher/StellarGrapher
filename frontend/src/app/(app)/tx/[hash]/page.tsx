@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/NetworkLink";
 import type { Metadata } from "next";
 import { xdr } from "@stellar/stellar-sdk";
 import { getTransaction, isNotFound } from "@/lib/horizon";
@@ -63,6 +63,7 @@ export default async function TxPage({ params }: Props) {
   const outcome = tx.successful ? null : decodeTransactionFailure(tx.resultXdr);
   const failure = outcome?.status === "failed" ? outcome.failure : null;
   const failureUndecodable = outcome?.status === "undecodable";
+  const failureMissing = outcome?.status === "missing";
 
   const invocations = envelope ? decodeInvocations(envelope) : [];
   const resources = envelope ? getResourceUsage(envelope) : null;
@@ -85,6 +86,7 @@ export default async function TxPage({ params }: Props) {
       </div>
 
       <div className="rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4">
+        <DetailRow label="Network" value={config.network} />
         <DetailRow label="Status" value={tx.successful ? "✓ Success" : "✗ Failed"} />
         <DetailRow label="Ledger" value={String(tx.ledger)} />
         <DetailRow label="Timestamp" value={formatDate(tx.createdAt)} />
@@ -125,6 +127,15 @@ export default async function TxPage({ params }: Props) {
         </div>
       )}
 
+      {failureMissing && (
+        <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
+          <p className="text-xs text-prism-red">
+            This transaction failed, but Horizon didn&apos;t include a result, so the failure reason
+            isn&apos;t available.
+          </p>
+        </div>
+      )}
+
       {failureUndecodable && (
         <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
           <p className="text-xs text-prism-red">
@@ -140,7 +151,17 @@ export default async function TxPage({ params }: Props) {
         </div>
       )}
 
-      {!envelope && (
+      {!envelope && !tx.envelopeXdr?.trim() && (
+        <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
+          <p className="text-xs text-prism-red">
+            Horizon didn&apos;t include this transaction&apos;s envelope, so any contract call it
+            contains isn&apos;t shown above. The details that come straight from Horizon are
+            unaffected.
+          </p>
+        </div>
+      )}
+
+      {!envelope && tx.envelopeXdr?.trim() && (
         <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
           <p className="text-xs text-prism-red">
             Prism couldn&apos;t decode this transaction&apos;s envelope, so any contract call it

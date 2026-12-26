@@ -5,6 +5,7 @@ import { LEDGER_CONTRACT_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { MAX_LEDGER_SEQUENCE } from "@/lib/history-range";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (limited) return limited;
 
   const seq = Number(params.seq);
-  if (!/^\d+$/.test(params.seq) || seq > 4_294_967_295) {
+  if (!/^\d+$/.test(params.seq) || seq > MAX_LEDGER_SEQUENCE) {
     return apiError(400, "INVALID_LEDGER_SEQUENCE", "Invalid ledger sequence");
   }
 
