@@ -60,6 +60,54 @@ docker compose up
 | `INDEXER_RETENTION_DAYS` | *(unset — unlimited)*             | Days of events and invocations to keep. A daily task deletes older rows; contracts are never pruned |
 | `SLOW_QUERY_MS`      | `500`                                | Log queries slower than this many milliseconds (params redacted) |
 
+## Database Roles
+
+Out of the box, the migrations, the indexer and the frontend all connect as one role. That role owns the tables, so a compromised indexer or frontend can drop them. Docker Compose does this: it creates `prism` as the Postgres superuser and gives it to every service. For a production deployment, split the access into three roles:
+
+| Role | Connects | Privileges |
+| ---- | -------- | ---------- |
+| `prism_migrator` | `prisma migrate deploy`, `npm run prisma:rollback` | Owns the database and the `public` schema. Creates and drops tables. |
+| `prism_indexer` | The indexer's `DATABASE_URL` | Reads and writes indexed rows and cursors. Deletes rows for retention. No DDL. |
+| `prism_frontend` | The frontend's `DATABASE_URL` | `SELECT` on the tables the explorer reads. Read-only. |
+
+Run this once as the current owner, before the first migration on a new database. Replace each `CHANGE_ME` with a generated password:
+
+```sql
+CREATE ROLE prism_migrator LOGIN PASSWORD 'CHANGE_ME';
+CREATE ROLE prism_indexer LOGIN PASSWORD 'CHANGE_ME';
+CREATE ROLE prism_frontend LOGIN PASSWORD 'CHANGE_ME';
+
+-- The migrator owns the database and schema, so every table it creates is its own.
+ALTER DATABASE prism OWNER TO prism_migrator;
+ALTER SCHEMA public OWNER TO prism_migrator;
+GRANT CONNECT ON DATABASE prism TO prism_indexer, prism_frontend;
+GRANT USAGE ON SCHEMA public TO prism_indexer, prism_frontend;
+
+-- Indexer: upserts cursors and dead letters, appends indexed data, and prunes with INDEXER_RETENTION_DAYS.
+GRANT SELECT, INSERT, UPDATE ON "IndexerCursor", "BackfillCursor", "DeadLetterEvent" TO prism_indexer;
+GRANT SELECT, INSERT ON "Contract", "Invocation", "InvocationStorageChange", "ContractEventRecord", "StorageChange", "TokenEvent", "IndexerGap" TO prism_indexer;
+GRANT DELETE ON "Invocation", "InvocationStorageChange", "ContractEventRecord", "TokenEvent", "BackfillCursor" TO prism_indexer;
+GRANT SELECT ON "_prisma_migrations" TO prism_indexer;
+
+-- Frontend: read-only.
+GRANT SELECT ON "Contract", "Invocation", "ContractEventRecord", "StorageChange", "TokenEvent", "IndexerGap" TO prism_frontend;
+```
+
+Then point each service at its own role. Use the migrator's URL for migrations and rollbacks, and the indexer's or frontend's URL everywhere else:
+
+```bash
+DATABASE_URL="postgresql://prism_migrator:...@localhost:5432/prism" npm run prisma:migrate
+DATABASE_URL="postgresql://prism_indexer:...@localhost:5432/prism" npm run dev
+DATABASE_URL="postgresql://prism_frontend:...@localhost:5432/prism" npm run dev   # from frontend/
+```
+
+Two consequences of the split:
+
+- The indexer container runs `prisma migrate deploy` on start. With the indexer's URL it can only read the migration history, so a release that adds a migration makes the indexer fail to start with a permission error. Apply new migrations with the migrator's URL before starting the new release.
+- A database that already has tables is owned by `prism`. Run `REASSIGN OWNED BY prism TO prism_migrator;` in that database, as a superuser, to hand the existing objects over, then run the grants above.
+
+The grants above cover the tables and queries in this release. CI fails if a model in `indexer/prisma/schema.prisma` is missing from the indexer's grants, if a table the frontend queries is missing from the frontend's grants, or if a runtime role gains DDL (`scripts/check-db-roles.test.mjs`). When you add a table, add its grants here in the same change.
+
 ## Rolling Back a Migration
 
 Only deployments that run the indexer have a database. A standalone frontend has nothing to roll back.

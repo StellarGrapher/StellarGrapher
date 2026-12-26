@@ -83,6 +83,8 @@ interface Operation {
   probe?: boolean;
   /** Statuses whose body may be the older `{ "error": "message" }` shape. */
   legacy?: number[];
+  /** Routes that skip the rate limiter don't answer 429. */
+  unlimited?: boolean;
 }
 
 function operation(op: Operation) {
@@ -326,6 +328,20 @@ const paths = {
     okType: "text/event-stream",
     errors: { 400: "`INVALID_PARAMETER`", 503: "`INDEXER_NOT_CONFIGURED`" },
   }),
+  "/api/contract/{id}/storage/keys": get({
+    operationId: "listContractStorageKeys",
+    tag: "Contracts",
+    summary: "Live storage keys the indexer has observed",
+    description:
+      "Ordered by durability, then key. Requires the indexer; without one the 503 body is `{ \"error\": \"indexer required\" }`.",
+    parameters: [contractId, ...pageParams(50)],
+    ok: object({ keys: array(ref("StorageKey")), nextCursor }),
+    errors: {
+      400: "`INVALID_PARAMETER` (bad contract ID) or `INVALID_CURSOR`",
+      503: "No indexer configured",
+    },
+    legacy: [503],
+  }),
   "/api/contract/{id}/invocations": get({
     operationId: "listContractInvocations",
     tag: "Contracts",
@@ -520,6 +536,25 @@ const schemas: Record<string, Schema> = {
     key: string,
     value: string,
     durability: oneOfStrings("persistent", "temporary", "instance"),
+  }),
+  StorageKey: object({
+    key: string,
+    durability: oneOfStrings("persistent", "temporary", "instance"),
+    ledger: integer,
+  }),
+  NetworkStats: object({
+    tps: number,
+    avgLedgerCloseMs: number,
+    activeContracts: nullable(integer),
+    latestLedger: integer,
+  }),
+  HealthReport: object({
+    status: oneOfStrings("ok", "degraded"),
+    components: object({
+      rpc: oneOfStrings("ok", "down", "not_configured"),
+      horizon: oneOfStrings("ok", "down", "not_configured"),
+      db: oneOfStrings("ok", "down", "not_configured"),
+    }),
   }),
   Contract: object(
     {
