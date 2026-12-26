@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { logger } from "@/lib/logger";
-import { getContractInfo, getContractWasmInfo, getContractEventsPage, getInvocationHistoryPage, getFullStorageEntries, isRpcUnreachableError } from "@/lib/soroban";
+import { getContractInfo, getContractWasmInfo, getContractEventsPage, getInvocationHistoryPage, getFullStorageEntries, RpcError } from "@/lib/soroban";
 import { isIndexerConfigured } from "@/lib/indexed-db";
 import ContractOverview from "@/components/ContractOverview";
 import ContractStorageView from "@/components/ContractStorageView";
@@ -31,17 +31,15 @@ interface Props { params: { id: string } }
 
 const SELF_HOSTING_DOCS_URL = "https://github.com/prism-explorer/prism#self-hosting";
 
-function RpcErrorCard({ rpcUrl, kind }: { rpcUrl: string; kind: "unreachable" | "not-found" }) {
-  const isUnreachable = kind === "unreachable";
+function RpcErrorCard({ rpcUrl }: { rpcUrl: string }) {
   return (
     <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-6">
       <h2 className="text-lg font-semibold text-red-400 mb-2">
-        {isUnreachable ? "RPC node unreachable" : "Contract not found"}
+        RPC node unavailable
       </h2>
       <p className="text-sm text-prism-muted mb-4">
-        {isUnreachable
-          ? "The explorer could not reach the configured Soroban RPC endpoint. The node may be down, misconfigured, or blocked by the network."
-          : "The RPC node responded, but no contract exists at this address. Double-check the contract ID."}
+        The explorer could not get an answer from the configured Soroban RPC endpoint, so it can&apos;t tell whether this
+        contract exists. The node may be down, misconfigured, rate-limiting requests, or blocked by the network.
       </p>
       <div className="mb-4">
         <p className="text-xs uppercase tracking-wide text-prism-muted mb-1">Configured RPC URL</p>
@@ -49,11 +47,9 @@ function RpcErrorCard({ rpcUrl, kind }: { rpcUrl: string; kind: "unreachable" | 
           {rpcUrl || "(NEXT_PUBLIC_SOROBAN_RPC_URL is not set)"}
         </code>
       </div>
-      {isUnreachable && (
-        <p className="text-sm text-prism-muted mb-4">
-          Verify the <code className="font-mono">NEXT_PUBLIC_SOROBAN_RPC_URL</code> environment variable points to a reachable node, then reload.
-        </p>
-      )}
+      <p className="text-sm text-prism-muted mb-4">
+        Verify the <code className="font-mono">NEXT_PUBLIC_SOROBAN_RPC_URL</code> environment variable points to a reachable node, then reload.
+      </p>
       <a
         href={SELF_HOSTING_DOCS_URL}
         target="_blank"
@@ -200,14 +196,15 @@ export default async function ContractPage({ params }: Props) {
   const rpcUrl = process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? "";
 
   let info: Awaited<ReturnType<typeof getContractInfo>> = null;
-  let rpcError: unknown = null;
+  let rpcFailed = false;
   try {
     info = await getContractInfo(contractId);
   } catch (error) {
-    rpcError = error;
+    if (!(error instanceof RpcError)) throw error;
+    rpcFailed = true;
   }
 
-  if (rpcError) {
+  if (rpcFailed) {
     return (
       <div>
         <Breadcrumb
@@ -222,7 +219,7 @@ export default async function ContractPage({ params }: Props) {
           <p className="min-w-0 text-prism-muted font-mono text-sm break-all">{contractId}</p>
           <CopyButton value={contractId} what="contract ID" />
         </div>
-        <RpcErrorCard rpcUrl={rpcUrl} kind={isRpcUnreachableError(rpcError) ? "unreachable" : "not-found"} />
+        <RpcErrorCard rpcUrl={rpcUrl} />
       </div>
     );
   }

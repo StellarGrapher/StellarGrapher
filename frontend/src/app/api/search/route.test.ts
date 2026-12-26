@@ -6,6 +6,7 @@ vi.mock("@/lib/horizon", () => ({
       super();
     }
   },
+  isNoRecord: (err: { status?: number }) => err.status === 404,
   getAccount: vi.fn(),
   getLedger: vi.fn().mockResolvedValue({ sequence: 12 }),
   getTransaction: vi.fn(),

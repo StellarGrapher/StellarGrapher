@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { Registry, Counter, Gauge, collectDefaultMetrics } from "prom-client";
 import type { Prisma } from "@prisma/client";
 import { prisma, findCursor, seedCursor, setCursor, startPoolMonitor, type Db } from "./db.js";
+import { requireValidProductionEnv } from "./env.js";
 import { log } from "./logger.js";
 import {
   contractCreatedEvent,
@@ -66,6 +67,8 @@ export function parseContractIds(raw: string | undefined): Set<string> | null {
   }
   return new Set(ids);
 }
+
+requireValidProductionEnv();
 
 const RPC_URL = requireEnv("SOROBAN_RPC_URL", "https://soroban-testnet.stellar.org");
 const RPC_TIMEOUT_MS = requirePositiveInt("SOROBAN_RPC_TIMEOUT_MS", 10_000);

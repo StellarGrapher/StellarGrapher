@@ -15,6 +15,8 @@ Unreleased changes live on `main` until a tagged release is cut.
 - The contract event topic filter is stored in the URL (`topic`, `anyTopic=1`), so the "Copy link" button shares a filtered view that keeps `network` (#233)
 
 ### Changed
+- **Breaking:** contract, ABI, storage, transaction and ledger APIs answer 502 when Horizon or the RPC node fails; 404 now only means the record doesn't exist (#204)
+- **Breaking:** in production the indexer no longer falls back to the testnet RPC endpoint, and the frontend refuses to start when its endpoints belong to another network (#201)
 - Network statistics support `ETag` revalidation; structured API errors are not cacheable, and legacy route errors use the documented structured schema (#269, #270, #271)
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 - **Breaking:** `/api/contract/[id]/wasm` returns the raw `application/wasm` bytecode; the former JSON moved to `?format=json` (#41)
@@ -24,6 +26,9 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 
 ### Added
+- Production environment validation before the frontend and indexer start (#201)
+- Mainnet deployment runbook (#202)
+- Structured logs with the duration and outcome of every Horizon and Soroban RPC request (#207)
 - `SOROBAN_RPC_TIMEOUT_MS` sets how long a Soroban RPC request may take in the frontend and the indexer (#196)
 - Refresh buttons on the invocation, event, and network stats panels (#199)
 - `/api/health` reports the configured `network` (#200)

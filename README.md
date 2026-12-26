@@ -113,6 +113,7 @@ This runs Postgres, the indexer (`indexer/`), and the frontend together — see 
 
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
 
+For a public deployment against mainnet, in either mode, follow the [mainnet deployment runbook](./docs/mainnet-deployment.md). In production, both services [validate their environment](./ENVIRONMENT.md#startup-validation) before starting and exit if it is invalid.
 After deploying a public instance, work through the [deployment smoke checklist](./docs/deployment-smoke-checklist.md).
 For a mainnet deployment, copy [`.env.production.example`](./.env.production.example) to `.env` and follow the [production example](./ENVIRONMENT.md#production-example). Then see the [production RPC provider requirements](./docs/mainnet-rpc.md). Page titles and social cards name the network set by `NEXT_PUBLIC_NETWORK`.
 
@@ -292,6 +293,7 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | --- | --- |
 | [docs/onboarding.md](./docs/onboarding.md) | First pull request walkthrough (frontend, indexer, contracts). |
 | [docs/api-reference.md](./docs/api-reference.md) | The JSON API and its rate-limiting/back-off model. |
+| [docs/mainnet-deployment.md](./docs/mainnet-deployment.md) | Runbook for deploying, monitoring and rolling back on mainnet. |
 | [docs/mainnet-rpc.md](./docs/mainnet-rpc.md) | What a production mainnet RPC provider must support. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
 | [docs/deployment-smoke-checklist.md](./docs/deployment-smoke-checklist.md) | Checks to run after deploying a public instance. |

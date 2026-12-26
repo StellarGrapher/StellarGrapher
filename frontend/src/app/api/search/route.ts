@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getAccount, getLedger, getTransaction, HorizonError } from "@/lib/horizon";
-import { getContractInfo, isRpcUnreachableError, searchEvents } from "@/lib/soroban";
+import { getAccount, getLedger, getTransaction, HorizonError, isNoRecord } from "@/lib/horizon";
+import { getContractInfo, isRpcUnreachableError, RpcError, searchEvents } from "@/lib/soroban";
 import { classifySearchQuery, groupSearchHits, searchHitsFromEvents } from "@/lib/search";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
@@ -25,15 +25,12 @@ interface SearchResults {
   ledgers: SearchHit[];
 }
 
-/** Horizon's ways of saying "no such record": malformed, missing, or pruned from history. */
-const NO_RECORD_STATUSES = [400, 404, 410];
-
 /** The record, or null when Horizon says there is none. Outages still throw. */
 async function findRecord<T>(lookup: Promise<T>): Promise<T | null> {
   try {
     return await lookup;
   } catch (err) {
-    if (err instanceof HorizonError && NO_RECORD_STATUSES.includes(err.status)) return null;
+    if (isNoRecord(err)) return null;
     throw err;
   }
 }
@@ -104,6 +101,9 @@ export const GET = apiRoute(async (req: Request) => {
     }
     if (isRpcUnreachableError(err)) {
       return apiError(502, "RPC_UNREACHABLE", "An upstream node is unreachable");
+    }
+    if (err instanceof RpcError) {
+      return apiError(502, "UPSTREAM_ERROR", "The Soroban RPC node could not complete the search");
     }
     throw err;
   }

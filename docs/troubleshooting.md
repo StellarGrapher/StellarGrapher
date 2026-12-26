@@ -5,6 +5,29 @@ Each section lists the symptom, the usual cause, and the fix. If the symptom
 doesn't match any section, start with the
 [partial outage guide](./partial-outage-guide.md).
 
+## A service exits as soon as it starts
+
+**Symptom.** The container restarts in a loop. The frontend logs lines starting
+with `[config]`, ending in `refusing to start`, or the indexer logs
+`invalid production environment`.
+
+**Cause.** The environment failed the production startup check. The usual case is
+`NEXT_PUBLIC_NETWORK=mainnet` with Compose's testnet endpoint defaults.
+
+**Fix.** Correct each listed variable; every problem is reported at once. See
+[startup validation](../ENVIRONMENT.md#startup-validation) for the rules.
+
+## API answering 502
+
+**Symptom.** API routes answer `502` with `UPSTREAM_ERROR` or `RPC_UNREACHABLE`.
+
+**Cause.** Horizon or the Soroban RPC node is down, slow or rate-limiting. It does
+not mean the record is missing; that is a `404`.
+
+**Fix.** Look for `"outcome":"error"` in the frontend's
+[upstream request logs](./api-reference.md#upstream-request-logs) to see which
+upstream and operation fail, then check that endpoint or switch to another.
+
 ## Postgres connection refused
 
 **Symptom.** The indexer (or the frontend's indexer-backed views) logs

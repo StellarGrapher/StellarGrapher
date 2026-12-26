@@ -8,6 +8,23 @@ for the frontend) and adjust.
 Legend: **Required** means the service will not start / work correctly without
 it. **Default** is the value used when the variable is unset.
 
+## Startup validation
+
+With `NODE_ENV=production` (set by both Docker images, and by `npm start` in the
+frontend), each service checks its environment before doing any work. It reports
+every problem at once and exits with status 1 if one is fatal. Development
+servers and builds are not checked.
+
+| Service  | Refuses to start when |
+| -------- | --------------------- |
+| Frontend | `NEXT_PUBLIC_NETWORK` is not a known network; an endpoint's hostname belongs to a different network; an endpoint or `NEXT_PUBLIC_SITE_URL` is not an http(s) URL; `RATE_LIMIT_REDIS_URL` is not a Redis URL; or, when `DATABASE_URL` is set, any `DATABASE_*` value is invalid. |
+| Indexer  | `DATABASE_URL` is missing or not a `postgresql://` URL; neither `SOROBAN_RPC_URL` nor `SOROBAN_RPC_URLS` is set; or an RPC endpoint is not an `https` URL. |
+
+The frontend only warns about settings that work but don't suit a public
+deployment: no `NEXT_PUBLIC_NETWORK`, an `http` RPC endpoint and, on mainnet, a
+`NEXT_PUBLIC_SITE_URL` that isn't `https` or the default database password.
+Without `DATABASE_URL` it runs standalone and ignores the database settings.
+
 ## Frontend (`frontend/`)
 
 The frontend runs standalone against public endpoints with only
@@ -40,6 +57,7 @@ DATABASE_URL=postgresql://prism:prism@localhost:5432/prism
 | Name                    | Required | Default                              | Description |
 | ----------------------- | -------- | ------------------------------------ | ----------- |
 | `DATABASE_URL`          | **yes**  | *(none)*                             | Postgres connection string. No silent fallback. |
+| `SOROBAN_RPC_URL`       | in production | `https://soroban-testnet.stellar.org` outside production | Soroban RPC endpoint to poll. With `NODE_ENV=production` there is no default; set this or `SOROBAN_RPC_URLS`. |
 | `SOROBAN_RPC_URL`       | no       | `https://soroban-testnet.stellar.org`| Soroban RPC endpoint to poll. |
 | `SOROBAN_RPC_TIMEOUT_MS` | no      | `10000`                              | Milliseconds before one RPC request fails. A timeout counts as a failed poll. Must be a positive integer. |
 | `POLL_INTERVAL_MS`      | no       | `5000`                               | Milliseconds between poll cycles. Must be a positive integer. |
@@ -112,6 +130,7 @@ Before going live:
 
 ## Related
 
+- [docs/mainnet-deployment.md](docs/mainnet-deployment.md) — deploying to mainnet.
 - [docs/mainnet-rpc.md](docs/mainnet-rpc.md) — choosing an RPC provider for a
   production mainnet deployment.
 - [docs/troubleshooting.md](docs/troubleshooting.md) — diagnosing misconfigured

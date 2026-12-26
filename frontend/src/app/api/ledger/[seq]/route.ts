@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { getLedger } from "@/lib/horizon";
+import { getLedger, isNoRecord } from "@/lib/horizon";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { logger } from "@/lib/logger";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 import { MAX_LEDGER_SEQUENCE } from "@/lib/history-range";
 
@@ -26,8 +27,10 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     const ledger = await getLedger(seq);
     const etag = ledgerEtag("ledger", ledger.sequence);
     return notModified(req, etag) ?? NextResponse.json(ledger, { headers: cacheHeaders(etag) });
-  } catch {
-    return apiError(404, "LEDGER_NOT_FOUND", "Ledger not found");
+  } catch (err) {
+    if (isNoRecord(err)) return apiError(404, "LEDGER_NOT_FOUND", "Ledger not found");
+    logger.warn("[ledger] ledger lookup failed", err);
+    return apiError(502, "UPSTREAM_ERROR", "Horizon could not fetch the ledger");
   }
 });
 
