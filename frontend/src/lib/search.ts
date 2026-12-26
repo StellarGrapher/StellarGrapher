@@ -90,3 +90,39 @@ export function groupSearchHits(hits: SearchHit[]) {
     return { key, label, hits: Array.from(unique.values()).slice(0, MAX_HITS_PER_CATEGORY) };
   }).filter((group) => group.hits.length > 0);
 }
+
+export interface EmptySearchGuidance {
+  /** Short headline shown above the guidance list. */
+  title: string;
+  /** One-line explanation of what can be searched. */
+  description: string;
+  /** Searchable entity types, in the order they should be listed. */
+  entityTypes: string[];
+}
+
+const SEARCHABLE_ENTITY_TYPES = [
+  "Transaction hashes",
+  "Contract IDs",
+  "Account addresses",
+  "Ledger sequences",
+];
+
+/**
+ * Guidance shown when a search returns no results. Names the network when one
+ * is known, and adapts the wording for indexed mode (where only indexed
+ * records are searchable) versus standalone mode.
+ */
+export function emptySearchGuidance(
+  network: string | null | undefined,
+  indexed = false
+): EmptySearchGuidance {
+  const name = network?.trim();
+  const scope = name ? `on ${name}` : "on this network";
+  return {
+    title: `No results found ${scope}`,
+    description: indexed
+      ? `Only indexed records ${scope} are searchable. Try a different query or check that the record has been indexed.`
+      : `Try searching for one of the following ${scope}:`,
+    entityTypes: SEARCHABLE_ENTITY_TYPES,
+  };
+}

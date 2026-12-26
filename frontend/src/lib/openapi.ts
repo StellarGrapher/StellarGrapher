@@ -77,8 +77,10 @@ interface Operation {
   okType?: string;
   /** Extra media types of the 200 response. */
   alsoReturns?: Record<string, { schema: Schema }>;
-  /** Error statuses beyond the 429 and 500 every route can answer with. */
+  /** Error statuses beyond the 429, 500 and 503 every route can answer with. */
   errors?: Record<number, string>;
+  /** For the health probes: not rate-limited, and a 503 has the same body as a 200. */
+  probe?: boolean;
   /** Statuses whose body may be the older `{ "error": "message" }` shape. */
   legacy?: number[];
   /** Routes that skip the rate limiter don't answer 429. */
@@ -87,9 +89,15 @@ interface Operation {
 
 function operation(op: Operation) {
   const errors: Record<number, string> = {
-    ...op.errors,
-    ...(op.unlimited ? {} : { 429: "`RATE_LIMITED`" }),
+    ...(op.probe
+      ? {}
+      : {
+          429: "`RATE_LIMITED`",
+          503: "`UPSTREAM_BUSY`: Horizon or the RPC node asked Prism to wait; see `Retry-After`",
+        }),
     500: "`INTERNAL_ERROR`",
+    504: "`DATABASE_TIMEOUT`",
+    ...op.errors,
   };
   const ok = jsonResponse("Success", op.ok);
   const responses: Record<string, object> = {
@@ -102,7 +110,11 @@ function operation(op: Operation) {
     const legacy = op.legacy?.includes(Number(status));
     responses[status] = jsonResponse(
       description,
-      legacy ? { anyOf: [ref("Error"), ref("LegacyError")] } : ref("Error")
+      op.probe && status === "503"
+        ? op.ok
+        : legacy
+          ? { anyOf: [ref("Error"), ref("LegacyError")] }
+          : ref("Error")
     );
   }
   return {
@@ -123,27 +135,46 @@ const csv = { "text/csv": { schema: string } };
 const healthOperation = operation({
   operationId: "getHealth",
   tag: "Meta",
-  summary: "Status of the RPC, Horizon and database components",
-  description:
-    "Reused for 5 seconds. A component that fails or takes over 3 seconds is `down`. The endpoint isn't rate-limited.",
+  summary: "Component status and the configured network",
+  description: "Not rate-limited. Results are reused for 5 seconds.",
   ok: ref("HealthReport"),
-  unlimited: true,
 });
-healthOperation.responses["503"] = jsonResponse(
-  "At least one component is `down`; same body as the 200.",
-  ref("HealthReport")
-);
 
 const paths = {
-  "/api/health": { get: healthOperation },
-  "/api/stats/network": get({
-    operationId: "getNetworkStats",
-    tag: "Network",
-    summary: "Throughput, ledger close time and active contracts",
-    description:
-      "`tps` and `avgLedgerCloseMs` are averaged over the last 20 ledger intervals. `activeContracts` counts contracts invoked or emitting events in the last 17,280 ledgers (about 24 hours), as seen by the indexer, and is `null` without one.",
-    ok: ref("NetworkStats"),
-    errors: { 502: "`UPSTREAM_ERROR`" },
+  "/api/health": {
+    get: {
+      ...healthOperation,
+      responses: {
+        200: healthOperation.responses[200],
+        500: healthOperation.responses[500],
+        503: jsonResponse("A component is down", ref("HealthReport")),
+      },
+    },
+  },
+  "/api/health": get({
+    operationId: "getHealth",
+    tag: "Health",
+    summary: "Status of the RPC, Horizon and Postgres components",
+    description: "Same report as `/api/health/ready`.",
+    ok: ref("HealthReport"),
+    errors: { 503: "A configured component is down" },
+    probe: true,
+  }),
+  "/api/health/live": get({
+    operationId: "getLiveness",
+    tag: "Health",
+    summary: "Whether the Prism process is running",
+    description: "Never checks an upstream or the database.",
+    ok: object({ status: oneOfStrings("ok") }),
+    probe: true,
+  }),
+  "/api/health/ready": get({
+    operationId: "getReadiness",
+    tag: "Health",
+    summary: "Whether Prism can serve data",
+    ok: ref("HealthReport"),
+    errors: { 503: "A configured component is down" },
+    probe: true,
   }),
   "/api/ledger/{seq}": get({
     operationId: "getLedger",
@@ -151,7 +182,7 @@ const paths = {
     summary: "A single ledger",
     parameters: [ledgerSeq],
     ok: ref("Ledger"),
-    errors: { 400: "`INVALID_LEDGER_SEQUENCE`", 404: "`LEDGER_NOT_FOUND`" },
+    errors: { 400: "`INVALID_LEDGER_SEQUENCE`", 404: "`LEDGER_NOT_FOUND`", 502: "`UPSTREAM_ERROR`" },
   }),
   "/api/ledger/{seq}/contracts": get({
     operationId: "listLedgerContracts",
@@ -175,7 +206,11 @@ const paths = {
     summary: "A single transaction",
     parameters: [txHash],
     ok: ref("TransactionDetail"),
-    errors: { 400: "Invalid transaction hash format", 404: "`TRANSACTION_NOT_FOUND`" },
+    errors: {
+      400: "Invalid transaction hash format",
+      404: "`TRANSACTION_NOT_FOUND`",
+      502: "`UPSTREAM_ERROR`",
+    },
     legacy: [400],
   }),
   "/api/tx/{hash}/events": get({
@@ -238,7 +273,11 @@ const paths = {
     summary: "Contract metadata",
     parameters: [contractId],
     ok: ref("Contract"),
-    errors: { 400: badId, 404: "`CONTRACT_NOT_FOUND`", 502: "`RPC_UNREACHABLE`" },
+    errors: {
+      400: badId,
+      404: "`CONTRACT_NOT_FOUND`",
+      502: "`RPC_UNREACHABLE` or `UPSTREAM_ERROR`",
+    },
     legacy: [400],
   }),
   "/api/contract/{id}/abi": get({
@@ -261,7 +300,7 @@ const paths = {
     errors: {
       400: "`NOT_A_WASM_CONTRACT`, or invalid contract ID format",
       404: "`CONTRACT_NOT_FOUND`",
-      502: "`UPSTREAM_ERROR`",
+      502: "`RPC_UNREACHABLE` or `UPSTREAM_ERROR`",
     },
     legacy: [400],
   }),
@@ -330,6 +369,7 @@ const paths = {
     errors: {
       400: "`MISSING_PARAMETER`, `INVALID_PARAMETER`, `INVALID_STORAGE_KEY`, or invalid contract ID format",
       404: "`STORAGE_ENTRY_NOT_FOUND`",
+      502: "`RPC_UNREACHABLE` or `UPSTREAM_ERROR`",
     },
     legacy: [400],
   }),
@@ -427,7 +467,14 @@ const transactionProperties = {
   resultXdr: string,
 };
 
+const componentStatus = oneOfStrings("ok", "down", "not_configured");
+
 const schemas: Record<string, Schema> = {
+  HealthReport: object({
+    status: oneOfStrings("ok", "degraded"),
+    network: oneOfStrings("testnet", "mainnet", "futurenet"),
+    components: object({ rpc: componentStatus, horizon: componentStatus, db: componentStatus }),
+  }),
   Error: object({
     error: object(
       { code: string, message: string, details: { type: "object" } },
@@ -435,6 +482,14 @@ const schemas: Record<string, Schema> = {
     ),
   }),
   LegacyError: object({ error: string }),
+  HealthReport: object({
+    status: oneOfStrings("ok", "degraded"),
+    components: object({
+      rpc: oneOfStrings("ok", "down"),
+      horizon: oneOfStrings("ok", "down"),
+      db: oneOfStrings("ok", "down", "not_configured"),
+    }),
+  }),
   Ledger: object({
     sequence: integer,
     hash: string,

@@ -3,7 +3,7 @@ import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/l
 import { getIndexedGaps } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
-import { apiError } from "@/lib/api-error";
+import { apiError, safeProviderUrl } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
 
@@ -124,7 +124,7 @@ function extractExpirationLedger(entry: unknown): number | null {
 /** Pointers that help a self-hoster work out why a lookup failed. */
 function errorDetails() {
   return {
-    rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? null,
+    rpcUrl: safeProviderUrl(process.env.NEXT_PUBLIC_SOROBAN_RPC_URL),
     docsUrl: "https://github.com/prism-explorer/prism#self-hosting",
   };
 }
@@ -134,7 +134,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (limited) return withCors(req, limited);
 
   if (!isValidContractId(params.id)) {
-    return withCors(req, NextResponse.json({ error: "Invalid contract ID format" }, { status: 400 }));
+    return withCors(req, apiError(400, "INVALID_PARAMETER", "Invalid contract ID format"));
   }
 
   let info: Awaited<ReturnType<typeof getContractInfo>>;
