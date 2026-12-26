@@ -1,13 +1,17 @@
-import Link from "next/link";
+import Link from "@/components/NetworkLink";
 import type { Metadata } from "next";
 import { xdr } from "@stellar/stellar-sdk";
 import { getTransaction, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
+import { config } from "@/lib/config";
+import { pageMetadata } from "@/lib/page-metadata";
+import { sendTransactionCurl } from "@/lib/curl";
 import { getInvocationReturnValue } from "@/lib/soroban";
 import { decodeInvocations, decodeTransactionFailure, getResourceUsage } from "@/lib/xdr";
 import { formatDate, formatFee, stroopsToXlm, formatNumber } from "@/lib/format";
 import { notFound } from "next/navigation";
 import DetailRow from "@/components/DetailRow";
+import Term from "@/components/Term";
 import Breadcrumb from "@/components/Breadcrumb";
 import RecordView from "@/components/RecordView";
 
@@ -26,21 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const status = tx.successful ? "Success" : "Failed";
     const title = `Transaction ${shortHash} — ${status}`;
     const description = `Stellar transaction ${params.hash}: ${status}, ledger ${tx.ledger}, ${tx.operationCount} operation${tx.operationCount === 1 ? "" : "s"}, fee ${stroopsToXlm(tx.fee)}.`;
-    return {
-      title,
-      description,
-      openGraph: { title, description },
-      twitter: { title, description },
-    };
+    return pageMetadata({ title, description });
   } catch {
     const title = `Transaction ${shortHash}`;
     const description = `Stellar transaction ${params.hash}.`;
-    return {
-      title,
-      description,
-      openGraph: { title, description },
-      twitter: { title, description },
-    };
+    return pageMetadata({ title, description });
   }
 }
 
@@ -69,6 +63,7 @@ export default async function TxPage({ params }: Props) {
   const outcome = tx.successful ? null : decodeTransactionFailure(tx.resultXdr);
   const failure = outcome?.status === "failed" ? outcome.failure : null;
   const failureUndecodable = outcome?.status === "undecodable";
+  const failureMissing = outcome?.status === "missing";
 
   const invocations = envelope ? decodeInvocations(envelope) : [];
   const resources = envelope ? getResourceUsage(envelope) : null;
@@ -91,6 +86,7 @@ export default async function TxPage({ params }: Props) {
       </div>
 
       <div className="rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4">
+        <DetailRow label="Network" value={config.network} />
         <DetailRow label="Status" value={tx.successful ? "✓ Success" : "✗ Failed"} />
         <DetailRow label="Ledger" value={String(tx.ledger)} />
         <DetailRow label="Timestamp" value={formatDate(tx.createdAt)} />
@@ -131,6 +127,15 @@ export default async function TxPage({ params }: Props) {
         </div>
       )}
 
+      {failureMissing && (
+        <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
+          <p className="text-xs text-prism-red">
+            This transaction failed, but Horizon didn&apos;t include a result, so the failure reason
+            isn&apos;t available.
+          </p>
+        </div>
+      )}
+
       {failureUndecodable && (
         <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
           <p className="text-xs text-prism-red">
@@ -146,7 +151,17 @@ export default async function TxPage({ params }: Props) {
         </div>
       )}
 
-      {!envelope && (
+      {!envelope && !tx.envelopeXdr?.trim() && (
+        <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
+          <p className="text-xs text-prism-red">
+            Horizon didn&apos;t include this transaction&apos;s envelope, so any contract call it
+            contains isn&apos;t shown above. The details that come straight from Horizon are
+            unaffected.
+          </p>
+        </div>
+      )}
+
+      {!envelope && tx.envelopeXdr?.trim() && (
         <div className="mt-6 rounded-xl border border-prism-red/30 bg-prism-red/10 p-4">
           <p className="text-xs text-prism-red">
             Prism couldn&apos;t decode this transaction&apos;s envelope, so any contract call it
@@ -168,9 +183,16 @@ export default async function TxPage({ params }: Props) {
           key={invocation.operationIndex}
           className="mt-6 rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4"
         >
-          <h2 className="text-lg font-semibold mb-1">
-            Soroban Invocation <span className="text-sm font-mono text-prism-muted">operation #{invocation.operationIndex}</span>
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold mb-1">
+              Soroban Invocation <span className="text-sm font-mono text-prism-muted">operation #{invocation.operationIndex}</span>
+            </h2>
+            <CopyButton
+              value={sendTransactionCurl(config.sorobanRpcUrl, tx.envelopeXdr)}
+              what="cURL command"
+              text="Copy as cURL"
+            />
+          </div>
           <Row label="Contract" value={invocation.contractId} mono link={`/contract/${invocation.contractId}`} />
           <Row label="Function" value={invocation.functionName} mono />
           {invocation.args.length > 0 && (
@@ -189,6 +211,13 @@ export default async function TxPage({ params }: Props) {
           {i === 0 && returnValue !== null && <Row label="Return Value" value={returnValue} mono />}
           {i === 0 && resources && (
             <>
+              <div>
+                <h3 className="text-sm font-semibold">Resource usage</h3>
+                <p className="text-xs text-prism-muted">
+                  Limits declared by this transaction, alongside its{" "}
+                  <Term term="footprint">footprint</Term>.
+                </p>
+              </div>
               <DetailRow label="CPU Instructions" value={formatNumber(resources.instructions)} />
               <DetailRow label="Read Bytes" value={formatNumber(resources.readBytes)} />
               <DetailRow label="Write Bytes" value={formatNumber(resources.writeBytes)} />

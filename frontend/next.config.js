@@ -28,6 +28,10 @@ const contentSecurityPolicy = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// API responses are data: if a browser renders one, it may load and run nothing.
+const apiContentSecurityPolicy =
+  "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
 // Enforce HTTPS for returning visitors, but only for production HTTPS deployments.
 const isHttpsDeployment =
   !isDev && (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://");
@@ -36,6 +40,10 @@ const isHttpsDeployment =
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  // Runs src/instrumentation.ts, which validates the environment at startup.
+  experimental: { instrumentationHook: true },
+  // Gzips pages and assets. API routes also negotiate Brotli (src/lib/compression.ts).
+  compress: true,
   async headers() {
     return [
       {
@@ -53,6 +61,11 @@ const nextConfig = {
               ]
             : []),
         ],
+      },
+      // Must follow the catch-all: the last match for a header key wins.
+      {
+        source: "/api/:path*",
+        headers: [{ key: "Content-Security-Policy", value: apiContentSecurityPolicy }],
       },
     ];
   },

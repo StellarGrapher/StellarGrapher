@@ -2,9 +2,17 @@ import { NextResponse } from "next/server";
 import { getContractWasmInfo, simulateInvocation } from "@/lib/soroban";
 import { coerceArgInput } from "@/lib/xdr";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { readCappedBody } from "@/lib/request-body";
+import { isValidContractId } from "@/lib/route-params";
 import type { ContractTypeDef } from "@/types";
+import { apiError, redactProviderError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { UpstreamBusyError } from "@/lib/upstream-retry";
 
 export const dynamic = "force-dynamic";
+
+/** Simulation costs the RPC far more than a read, so it gets a tighter limit of its own. */
+const MAX_SIMULATIONS_PER_MINUTE = 5;
 
 /** Keep simulation payloads bounded while allowing larger structured arguments. */
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -38,28 +46,6 @@ interface GasEstimate {
 }
 
 /**
- * Read the request body, giving up as soon as it passes `maxBytes` so an
- * oversized body is never buffered in full. Returns null when it is too large.
- */
-async function readCappedBody(req: Request, maxBytes: number): Promise<string | null> {
-  if (!req.body) return "";
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
-
-/**
  * Extract the gas estimation from a `simulateTransaction` result. The Soroban
  * RPC reports resource usage under `cost` (CPU instructions + memory bytes)
  * and `result.footprint` (ledger read/write keys), with the estimated fee in
@@ -83,29 +69,36 @@ function extractGasEstimate(result: unknown): GasEstimate | null {
   };
 }
 
-export async function POST(req: Request, { params }: Params) {
-  const limited = rateLimitRequest(req, { scope: "contract-simulate", max: 10 });
+export const POST = apiRoute(async (req: Request, { params }: Params) => {
+  const limited = rateLimitRequest(req, {
+    scope: "contract-simulate",
+    max: MAX_SIMULATIONS_PER_MINUTE,
+  });
   if (limited) return limited;
+
+  if (!isValidContractId(params.id)) {
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format");
+  }
 
   const raw = await readCappedBody(req, MAX_BODY_BYTES);
   if (raw === null) {
-    return NextResponse.json({ error: "Request body too large" }, { status: 413 });
+    return apiError(413, "PAYLOAD_TOO_LARGE", "Request body too large");
   }
 
   let body: SimulateBody;
   try {
     body = JSON.parse(raw);
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return apiError(400, "INVALID_JSON", "Invalid JSON body");
   }
 
   if (!body?.functionName) {
-    return NextResponse.json({ error: "Missing required field: functionName" }, { status: 400 });
+    return apiError(400, "MISSING_PARAMETER", "Missing required field: functionName");
   }
 
   const args = body.args ?? [];
   if (!Array.isArray(args)) {
-    return NextResponse.json({ error: "args must be an array" }, { status: 400 });
+    return apiError(400, "INVALID_PARAMETER", "args must be an array");
   }
 
   // Only check the count when the contract's spec declares the function; without
@@ -113,12 +106,10 @@ export async function POST(req: Request, { params }: Params) {
   const wasm = body.types ? null : await getContractWasmInfo(params.id);
   const declared = wasm?.functions.find((f) => f.name === body.functionName);
   if (declared && args.length > declared.inputs.length) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: `${declared.name} takes ${declared.inputs.length} argument(s), but ${args.length} were given`,
-      },
-      { status: 400 }
+    return apiError(
+      400,
+      "INVALID_ARGUMENTS",
+      `${declared.name} takes ${declared.inputs.length} argument(s), but ${args.length} were given`
     );
   }
 
@@ -128,9 +119,14 @@ export async function POST(req: Request, { params }: Params) {
     const gas = extractGasEstimate(result);
     return NextResponse.json(gas ? { ...result, gas } : result);
   } catch (err) {
-    return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : "Invalid arguments" },
-      { status: 400 }
-    );
+    if (err instanceof UpstreamBusyError) return apiError(502, "UPSTREAM_ERROR", err.message);
+    return apiError(400, "INVALID_ARGUMENTS", redactProviderError(err));
   }
-}
+});
+
+export const { GET, PUT, PATCH, DELETE } = {
+  GET: methodNotAllowed("POST, OPTIONS"),
+  PUT: methodNotAllowed("POST, OPTIONS"),
+  PATCH: methodNotAllowed("POST, OPTIONS"),
+  DELETE: methodNotAllowed("POST, OPTIONS"),
+};

@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import { getInvocationHistoryPage } from "@/lib/soroban";
 import { parsePageRequest } from "@/lib/history-cursor";
+import { parseHistoryRange } from "@/lib/history-range";
+import { parseSortParams } from "@/lib/sort-params";
 import { INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { isValidContractId } from "@/lib/route-params";
 import { xdr, scValToNative } from "@stellar/stellar-sdk";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +107,8 @@ function corsHeaders(req: Request): Record<string, string> {
   const headers: Record<string, string> = {
     Vary: "Origin",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Request-ID",
+    "Access-Control-Expose-Headers": "X-Request-ID",
     "Access-Control-Max-Age": "600",
   };
 
@@ -128,24 +134,9 @@ function csvCell(value: unknown): string {
   return /[",\n\r]/.test(safeText) ? `"${safeText.replace(/"/g, '""')}"` : safeText;
 }
 
-const SORTABLE_FIELDS = ["ledger", "timestamp", "function"] as const;
-type SortField = (typeof SORTABLE_FIELDS)[number];
-type SortDirection = "asc" | "desc";
+const SORT_KEYS = ["ledger", "timestamp", "function"] as const;
 
-function isSortField(value: string): value is SortField {
-  return SORTABLE_FIELDS.some((field) => field === value);
-}
-
-function parseSort(url: URL): { field: SortField; direction: SortDirection } | null {
-  const field = url.searchParams.get("sort");
-  const direction = url.searchParams.get("dir");
-  if (field === null && direction === null) return null;
-  if (!field || !isSortField(field)) return null;
-  if (direction !== null && direction !== "asc" && direction !== "desc") return null;
-  return { field, direction: direction ?? "desc" };
-}
-
-export async function GET(req: Request, { params }: Params) {
+export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
 
   const limited = rateLimitRequest(req, {
@@ -159,16 +150,25 @@ export async function GET(req: Request, { params }: Params) {
     return limited;
   }
 
+  if (!isValidContractId(params.id)) {
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format", { headers: cors });
+  }
+
   const url = new URL(req.url);
   const format = url.searchParams.get("format");
+
+  const { range, error: rangeError } = parseHistoryRange(url);
+  if (rangeError) {
+    return apiError(400, "INVALID_RANGE", rangeError, { headers: cors });
+  }
 
   if (format === "csv") {
     const request = parsePageRequest(url, INVOCATION_PAGE_SIZE);
     if (!request) {
-      return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+      return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
     }
 
-    const { items } = await getInvocationHistoryPage(params.id, request);
+    const { items } = await getInvocationHistoryPage(params.id, { ...request, range });
     const header = ["ledger", "timestamp", "txHash", "function", "args", "successful"];
     const rows = items.map((invocation) =>
       [
@@ -197,31 +197,28 @@ export async function GET(req: Request, { params }: Params) {
 
   const request = parsePageRequest(url, INVOCATION_PAGE_SIZE);
   if (!request) {
-    return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
-  const sort = parseSort(url);
-  if (url.searchParams.has("sort") && !sort) {
-    return NextResponse.json({ error: "Invalid sort" }, { status: 400, headers: cors });
+  const { sort, error: sortError } = parseSortParams(url, SORT_KEYS);
+  if (sortError) {
+    return apiError(400, "INVALID_SORT", sortError, { headers: cors });
   }
-  if (url.searchParams.has("dir") && !sort) {
-    return NextResponse.json({ error: "Invalid sort direction" }, { status: 400, headers: cors });
-  }
-  const { items, nextCursor } = await getInvocationHistoryPage(params.id, request);
+  const { items, nextCursor } = await getInvocationHistoryPage(params.id, { ...request, range });
 
   const sorted = sort
     ? [...items].sort((a, b) => {
         const getValue = (item: (typeof items)[number]) => {
-          if (sort.field === "function") return item.functionName ?? "";
-          return sort.field === "ledger" ? item.ledger : item.timestamp;
+          if (sort.key === "function") return item.functionName ?? "";
+          return sort.key === "ledger" ? item.ledger : item.timestamp;
         };
         const av = getValue(a);
         const bv = getValue(b);
-        const comparison =
+        const primary =
           typeof av === "number" && typeof bv === "number"
             ? av - bv
             : String(av).localeCompare(String(bv));
-        return sort.direction === "asc" ? comparison : -comparison;
+        return sort.dir === "asc" ? comparison : -comparison;
       })
     : items;
 
@@ -230,4 +227,14 @@ export async function GET(req: Request, { params }: Params) {
     decodedArgs: decodeArgs(item.args),
   }));
   return NextResponse.json({ invocations, nextCursor }, { headers: cors });
-}
+}, (req, res) => {
+  for (const [key, value] of Object.entries(corsHeaders(req))) res.headers.set(key, value);
+  return res;
+});
+
+export const { POST, PUT, PATCH, DELETE } = {
+  POST: methodNotAllowed("GET, OPTIONS"),
+  PUT: methodNotAllowed("GET, OPTIONS"),
+  PATCH: methodNotAllowed("GET, OPTIONS"),
+  DELETE: methodNotAllowed("GET, OPTIONS"),
+};

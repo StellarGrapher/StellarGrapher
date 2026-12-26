@@ -1,5 +1,7 @@
 import type { AccountRecord, LedgerRecord, TransactionRecord } from "@/types";
 import { config } from "./config";
+import { logger } from "./logger";
+import { noteUpstreamFailure, upstreamBusy } from "./upstream-retry";
 
 const BASE_URL = config.horizonUrl;
 
@@ -27,15 +29,23 @@ export function isNotFound(error: unknown): boolean {
 const REVALIDATE_SHORT = 10;
 const REVALIDATE_FINALIZED = 300;
 
+/** Throws while Horizon's last `Retry-After` is still running. */
+function assertReady(path: string): void {
+  const busy = upstreamBusy("Horizon");
+  if (busy) throw new HorizonError(429, path, busy.message);
+}
+
 async function get<T>(path: string, revalidate = REVALIDATE_SHORT): Promise<T> {
+  assertReady(path);
   const res = await fetch(`${BASE_URL}${path}`, {
     next: { revalidate },
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
+    noteUpstreamFailure("Horizon", res);
     const detail = await problemDetail(res);
     // A 404 is an ordinary answer ("no such record"), so it stays out of the log.
-    if (res.status !== 404) console.error(`Horizon ${res.status} for ${path}: ${detail ?? "no detail"}`);
+    if (res.status !== 404) logger.error(`Horizon ${res.status} for ${path}: ${detail ?? "no detail"}`);
     throw new HorizonError(res.status, path, detail);
   }
   return res.json();
@@ -51,6 +61,16 @@ async function problemDetail(res: Response): Promise<string | undefined> {
     return problem.detail || problem.title || undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** Throws unless Horizon answers its root endpoint. */
+export async function checkHorizonHealth(): Promise<void> {
+  assertReady("/");
+  const res = await fetch(`${BASE_URL}/`, { cache: "no-store", signal: AbortSignal.timeout(3_000) });
+  if (!res.ok) {
+    noteUpstreamFailure("Horizon", res);
+    throw new HorizonError(res.status, "/");
   }
 }
 
@@ -86,6 +106,7 @@ interface HorizonTransaction {
   memo?: string | null;
   envelope_xdr: string;
   result_xdr: string;
+  paging_token: string;
 }
 
 interface HorizonBalance {
@@ -137,6 +158,50 @@ export async function getRecentTransactions(limit = 20): Promise<TransactionReco
   return data._embedded.records.map(mapTransaction);
 }
 
+export interface TransactionPage {
+  items: TransactionRecord[];
+  /** Pass back as `cursor` to get the next older page; null at the end of history. */
+  nextCursor: string | null;
+}
+
+/**
+ * Fetch one page of transactions, newest first, starting strictly after
+ * `cursor`. A page shorter than `limit` means Horizon has nothing older.
+ */
+export async function getTransactionsPage(limit = 20, cursor?: string): Promise<TransactionPage> {
+  const after = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+  const data = await get<HorizonPage<HorizonTransaction>>(
+    `/transactions?order=desc&include_failed=true&limit=${limit}${after}`
+  );
+  const records = data._embedded.records;
+  return {
+    items: records.map(mapTransaction),
+    nextCursor: records.length < limit ? null : records[records.length - 1].paging_token,
+  };
+}
+
+export interface RecentFees {
+  /** Fee charged, in stroops, for each sampled transaction. */
+  fees: number[];
+  firstLedger: number | null;
+  latestLedger: number | null;
+}
+
+/** Fees charged to the latest transactions (200 is the most Horizon returns at once). */
+export async function getRecentFees(): Promise<RecentFees> {
+  // Cached for less than the 6 s ledger refresh, so each poll can see a new ledger.
+  const data = await get<HorizonPage<HorizonTransaction>>(
+    "/transactions?order=desc&include_failed=true&limit=200",
+    5
+  );
+  const records = data._embedded.records;
+  return {
+    fees: records.map((r) => toNumber(r.fee_charged)),
+    firstLedger: records[records.length - 1]?.ledger ?? null,
+    latestLedger: records[0]?.ledger ?? null,
+  };
+}
+
 /** Fetch an account by its `G...` address, including balances, signers, and thresholds. */
 export async function getAccount(id: string): Promise<AccountRecord> {
   const data = await get<HorizonAccount>(`/accounts/${id}`);
@@ -168,6 +233,41 @@ export async function getNetworkPulse(): Promise<NetworkPulse> {
     closeTimeSeconds,
     operationCount: latest.operation_count,
     baseFee: latest.base_fee_in_stroops,
+  };
+}
+
+/** How many recent ledgers the network statistics average over (about two minutes). */
+const NETWORK_STATS_LEDGERS = 21;
+
+export interface LedgerThroughput {
+  latestLedger: number;
+  tps: number;
+  avgLedgerCloseMs: number;
+}
+
+/**
+ * Throughput and close time averaged over the most recent ledgers. The oldest
+ * one only marks where the measured interval starts, so its transactions are
+ * not counted.
+ */
+export async function getLedgerThroughput(): Promise<LedgerThroughput> {
+  const data = await get<HorizonPage<HorizonLedger>>(
+    `/ledgers?order=desc&limit=${NETWORK_STATS_LEDGERS}`,
+    5
+  );
+  const records = data._embedded.records;
+  const intervals = records.length - 1;
+  const elapsedMs =
+    intervals > 0
+      ? new Date(records[0].closed_at).getTime() - new Date(records[intervals].closed_at).getTime()
+      : 0;
+  const transactions = records
+    .slice(0, -1)
+    .reduce((sum, r) => sum + r.successful_transaction_count + r.failed_transaction_count, 0);
+  return {
+    latestLedger: records[0].sequence,
+    tps: elapsedMs > 0 ? transactions / (elapsedMs / 1000) : 0,
+    avgLedgerCloseMs: elapsedMs > 0 ? Math.round(elapsedMs / intervals) : 0,
   };
 }
 

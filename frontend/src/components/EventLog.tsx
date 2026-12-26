@@ -1,17 +1,24 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { shortHash } from "@/lib/format";
 import { labelEventData, labelEventTopics, matchEventSpec } from "@/lib/event-spec";
 import RelativeTime from "@/components/RelativeTime";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
+import RetryButton from "@/components/RetryButton";
 
 interface Props {
   events: ContractEvent[];
   specs?: ContractEventSpec[];
   /** Set when the lookup failed; distinct from a successful, empty result. */
   error?: string | null;
+  /** Re-runs the failed lookup. Shows a Retry button alongside the error when set. */
+  onRetry?: () => void;
+  retrying?: boolean;
 }
+
+const DEPLOY_DOCS_URL =
+  "https://developers.stellar.org/docs/build/smart-contracts/getting-started/deploy-to-testnet";
 
 function linkifyAddresses(text: string): React.ReactNode {
   const addressPattern = /\b([GC][A-Z2-7]{55})\b/g;
@@ -44,18 +51,29 @@ function linkifyAddresses(text: string): React.ReactNode {
   return parts.length > 0 ? parts : text;
 }
 
-export default function EventLog({ events, specs = [], error = null }: Props) {
+export default function EventLog({ events, specs = [], error = null, onRetry, retrying = false }: Props) {
   if (error) {
-    return (
+    const message = (
       <ErrorState>
         Couldn&apos;t load events from the RPC node. {error}
       </ErrorState>
+    );
+    if (!onRetry) return message;
+    return (
+      <div className="space-y-2">
+        {message}
+        <RetryButton onRetry={onRetry} retrying={retrying} />
+      </div>
     );
   }
 
   if (events.length === 0) {
     return (
-      <EmptyState>
+      <EmptyState
+        icon="events"
+        title="No events yet"
+        action={{ label: "Deploy a contract", href: DEPLOY_DOCS_URL }}
+      >
         No events emitted by this contract in the last ~24h (the RPC node&apos;s retention window).
       </EmptyState>
     );

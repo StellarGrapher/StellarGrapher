@@ -1,26 +1,38 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { simulateInvocationAction } from "@/lib/actions";
 import type { ContractFunctionSpec, ContractTypeDef } from "@/types";
 import { describeContractError } from "@/lib/contract-error";
 import type { SimulationResult } from "@/lib/soroban";
 import { formatNumber } from "@/lib/format";
 import { isOptionalType, validateArg } from "@/lib/arg-validation";
+import type { StellarNetwork } from "@/lib/config";
+import { mainnetInvocationRisks } from "@/lib/invocation-risk";
+import { setUnsavedInput } from "@/lib/unsaved-input";
 
 interface Props {
   contractId: string;
   functions: ContractFunctionSpec[];
   types?: ContractTypeDef[];
+  network?: StellarNetwork;
 }
 
-export default function InvokeTool({ contractId, functions, types = [] }: Props) {
+export default function InvokeTool({ contractId, functions, types = [], network = "testnet" }: Props) {
   const [selected, setSelected] = useState(functions[0]?.name ?? "");
   const fn = functions.find((f) => f.name === selected);
   const [values, setValues] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const ownerId = useId();
+  const hasInput = Object.values(values).some((v) => v !== "");
+
+  // Lets the network selector warn before typed arguments are discarded.
+  useEffect(() => {
+    setUnsavedInput(ownerId, hasInput);
+    return () => setUnsavedInput(ownerId, false);
+  }, [ownerId, hasInput]);
 
   function handleSelect(name: string) {
     setSelected(name);
@@ -51,8 +63,19 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
     }
     const args = fn.inputs.map((input) => ({ value: values[input.name] ?? "", type: input.type }));
     startTransition(async () => {
-      const res = await simulateInvocationAction(contractId, fn.name, args, types);
-      setResult(res);
+      // A transport failure (dropped connection, server restart) rejects the
+      // action instead of returning an error. Letting that throw would reach
+      // the error boundary and unmount this form, losing the typed inputs.
+      // Report it inline so the user can retry with their values intact.
+      try {
+        const res = await simulateInvocationAction(contractId, fn.name, args, types);
+        setResult(res);
+      } catch (err) {
+        setResult({
+          success: false,
+          error: err instanceof Error ? err.message : "Simulation request failed. Your inputs are kept — try again.",
+        });
+      }
     });
   }
 
@@ -75,11 +98,13 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
         Simulates the call against current ledger state — read-only, nothing is signed or submitted, no
         funds at risk.
       </p>
+      <MainnetRiskNotice network={network} result={result} />
       <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <select
+          aria-label="Contract function"
           value={selected}
           onChange={(e) => handleSelect(e.target.value)}
-          className="w-full bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-sm font-mono outline-none focus:border-prism-accent"
+          className="w-full bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-sm font-mono focus:border-prism-accent"
         >
           {functions.map((f) => (
             <option key={f.name} value={f.name}>
@@ -108,7 +133,7 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
                       required={!isOptionalType(input.type)}
                       aria-invalid={!!error}
                       aria-describedby={error ? `${inputId}-error` : undefined}
-                      className={`min-w-0 sm:flex-1 bg-prism-bg border rounded-lg px-3 py-2 text-xs font-mono outline-none ${
+                      className={`min-w-0 sm:flex-1 bg-prism-bg border rounded-lg px-3 py-2 text-xs font-mono ${
                         error ? "border-prism-red" : "border-prism-border focus:border-prism-accent"
                       }`}
                       placeholder={placeholderFor(input.type, types)}
@@ -173,6 +198,22 @@ export default function InvokeTool({ contractId, functions, types = [] }: Props)
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function MainnetRiskNotice({ network, result }: { network: StellarNetwork; result: SimulationResult | null }) {
+  const risks = mainnetInvocationRisks(network, result);
+  if (!risks) return null;
+
+  return (
+    <div role="note" className="rounded-lg border border-prism-red/30 bg-prism-red/10 p-3 text-xs text-prism-red space-y-1">
+      <p className="font-bold">Before you submit this call on mainnet</p>
+      <ul className="list-disc pl-4 space-y-1">
+        {risks.map((risk) => (
+          <li key={risk}>{risk}</li>
+        ))}
+      </ul>
     </div>
   );
 }

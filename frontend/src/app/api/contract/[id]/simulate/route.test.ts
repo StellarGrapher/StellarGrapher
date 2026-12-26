@@ -49,7 +49,7 @@ describe("POST /api/contract/[id]/simulate — type definitions (#30)", () => {
     const res = await POST(makeRequest({}), params);
     expect(res.status).toBe(400);
     const json = await res.json();
-    expect(json.error).toMatch(/functionName/i);
+    expect(json.error.message).toMatch(/functionName/i);
   });
 
   it("uses caller-supplied types when they are present", async () => {
@@ -159,7 +159,7 @@ describe("POST /api/contract/[id]/simulate — XDR input size limit (#125)", () 
     const res = await POST(makeRawRequest(body), params);
     expect(res.status).toBe(413);
     const json = await res.json();
-    expect(json.error).toMatch(/too large|limit|size/i);
+    expect(json.error.message).toMatch(/too large|limit|size/i);
     // The oversized payload must be rejected before any simulation work.
     expect(simulateInvocation).not.toHaveBeenCalled();
   });

@@ -1,29 +1,38 @@
 import { NextResponse } from "next/server";
 import { xdr } from "@stellar/stellar-sdk";
-import { getTransaction } from "@/lib/horizon";
+import { getTransaction, isNotFound } from "@/lib/horizon";
 import { getInvocationReturnValue } from "@/lib/soroban";
 import { decodeInvocation, getResourceUsage } from "@/lib/xdr";
-import { rateLimitAsync, getClientKey } from "@/lib/rate-limit";
+import { rateLimitAsync, getClientKey, rateLimitedResponse } from "@/lib/rate-limit";
+import { isValidTxHash } from "@/lib/route-params";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
 interface Params { params: { hash: string } }
 
-export async function GET(req: Request, { params }: Params) {
+export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const key = `tx:${getClientKey(req)}`;
   const limitResult = await rateLimitAsync(key, 30, 60_000);
   if (!limitResult.success) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again shortly." },
-      { status: 429, headers: { "Retry-After": String(limitResult.retryAfter ?? 60) } }
-    );
+    return rateLimitedResponse(limitResult.retryAfter);
+  }
+
+  if (!isValidTxHash(params.hash)) {
+    return apiError(400, "INVALID_PARAMETER", "Invalid transaction hash format");
   }
 
   let tx;
   try {
     tx = await getTransaction(params.hash);
-  } catch {
-    return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+  } catch (err) {
+    if (isNotFound(err)) {
+      return apiError(404, "TRANSACTION_NOT_FOUND", "Transaction not found");
+    }
+    logger.warn("[tx] transaction lookup failed", err);
+    return apiError(502, "UPSTREAM_ERROR", "Horizon could not fetch the transaction");
   }
 
   let invocation: ReturnType<typeof decodeInvocation> = null;
@@ -39,4 +48,11 @@ export async function GET(req: Request, { params }: Params) {
   const returnValue = invocation ? await getInvocationReturnValue(tx.hash) : null;
 
   return NextResponse.json({ ...tx, invocation, resources, returnValue });
-}
+});
+
+export const { POST, PUT, PATCH, DELETE } = {
+  POST: methodNotAllowed("GET, OPTIONS"),
+  PUT: methodNotAllowed("GET, OPTIONS"),
+  PATCH: methodNotAllowed("GET, OPTIONS"),
+  DELETE: methodNotAllowed("GET, OPTIONS"),
+};

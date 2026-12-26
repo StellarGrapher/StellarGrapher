@@ -1,7 +1,9 @@
+import { logger } from "@/lib/logger";
 import { getAccount, isNotFound } from "@/lib/horizon";
 import CopyButton from "@/components/CopyButton";
 import ContractCard from "@/components/ContractCard";
 import DetailRow from "@/components/DetailRow";
+import DataSourceNote from "@/components/DataSourceNote";
 import SectionHeader from "@/components/SectionHeader";
 import { balanceLabel, formatNumber, shortHash } from "@/lib/format";
 import { getIndexedAccountContracts } from "@/lib/indexed-db";
@@ -9,6 +11,7 @@ import { getContractTtls } from "@/lib/soroban";
 import { ACCOUNT_CONTRACT_PAGE_SIZE } from "@/lib/contract-lists";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/page-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -22,20 +25,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const description = xlm
       ? `Stellar account ${params.id} — ${xlm.balance} XLM, ${account.subentryCount} subentries, ${account.signerCount} signers.`
       : `Stellar account ${params.id} — ${account.subentryCount} subentries, ${account.signerCount} signers.`;
-    return {
-      title,
-      description,
-      openGraph: { title, description },
-    };
+    return pageMetadata({ title, description });
   } catch {
-    return {
-      title,
-      description: `Stellar account ${params.id}.`,
-    };
+    return pageMetadata({ title, description: `Stellar account ${params.id}.` });
   }
 }
 
 export default async function AccountPage({ params }: Props) {
+  const fetchedAt = new Date().toISOString();
   let account;
   try {
     account = await getAccount(params.id);
@@ -48,14 +45,16 @@ export default async function AccountPage({ params }: Props) {
   }
 
 
+
   // Deployed contracts come from the optional indexer; its failure shouldn't take the page down.
   const contracts = await getIndexedAccountContracts(params.id, { limit: ACCOUNT_CONTRACT_PAGE_SIZE })
     .then((page) => page.items)
     .catch((err) => {
-      console.warn("[account] deployed contracts lookup failed", err);
+      logger.warn("[account] deployed contracts lookup failed", err);
       return [];
     });
   const ttls = await getContractTtls(contracts.map((c) => c.contractId));
+
 
   const flagLabels = [
     account.flags.authRequired && "auth required",
@@ -67,13 +66,17 @@ export default async function AccountPage({ params }: Props) {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-1">Account</h1>
-      <div className="flex items-start gap-2 mb-8">
+      <div className="flex items-start gap-2 mb-2">
         <p className="text-prism-muted font-mono text-sm break-all">{params.id}</p>
         <CopyButton value={params.id} what="account address" />
       </div>
+      <div className="flex flex-wrap items-center gap-2 mb-8 text-sm">
+        <span className="text-prism-muted">Sequence number:</span>
+        <span className="font-mono break-all">{account.sequence}</span>
+        <CopyButton value={account.sequence} what="sequence number" />
+      </div>
 
       <div className="rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4 mb-8">
-        <DetailRow label="Sequence" value={account.sequence} mono />
         <DetailRow label="Subentries" value={String(account.subentryCount)} />
         <DetailRow label="Signers" value={String(account.signerCount)} />
         <DetailRow label="Last Modified Ledger" value={`#${formatNumber(account.lastModifiedLedger)}`} />
@@ -101,6 +104,7 @@ export default async function AccountPage({ params }: Props) {
       )}
 
       <h2 className="text-lg font-semibold mb-3">Balances</h2>
+      <DataSourceNote source="horizon" fetchedAt={fetchedAt} />
       <div className="rounded-xl border border-prism-border overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-prism-surface border-b border-prism-border">

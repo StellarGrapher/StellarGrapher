@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { getContractEventsPage } from "@/lib/soroban";
 import { parsePageRequest } from "@/lib/history-cursor";
-import { EVENT_PAGE_SIZE } from "@/lib/contract-lists";
+import { parseHistoryRange } from "@/lib/history-range";
+import { parseSortParams, type SortDirection } from "@/lib/sort-params";
+import { EVENT_API_DEFAULT_LIMIT, EVENT_PAGE_SIZE } from "@/lib/contract-lists";
+import { parseEventFilters, filterEventsByTopics } from "@/lib/event-filter";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { isValidContractId } from "@/lib/route-params";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +37,8 @@ function corsHeaders(req: Request): Record<string, string> {
   const allowOrigin = resolveAllowedOrigin(req);
   const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Request-ID",
+    "Access-Control-Expose-Headers": "X-Request-ID",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -58,22 +65,8 @@ function csvCell(value: unknown): string {
 
 const SORT_KEYS = ["ledger", "timestamp", "topic"] as const;
 type SortKey = (typeof SORT_KEYS)[number];
-type SortDir = "asc" | "desc";
 
-function isSortKey(value: string): value is SortKey {
-  return SORT_KEYS.some((key) => key === value);
-}
-
-function parseSort(url: URL): { sort: SortKey; dir: SortDir } | null {
-  const rawSort = url.searchParams.get("sort");
-  const rawDir = url.searchParams.get("dir");
-  if (rawSort === null && rawDir === null) return null;
-  if (!rawSort || !isSortKey(rawSort)) return null;
-  if (rawDir !== null && rawDir !== "asc" && rawDir !== "desc") return null;
-  return { sort: rawSort, dir: rawDir ?? "desc" };
-}
-
-export async function GET(req: Request, { params }: Params) {
+export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
 
   const limited = rateLimitRequest(req, { scope: "contract-events" });
@@ -82,21 +75,27 @@ export async function GET(req: Request, { params }: Params) {
     return limited;
   }
 
+  if (!isValidContractId(params.id)) {
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format", { headers: cors });
+  }
+
   const url = new URL(req.url);
   const format = url.searchParams.get("format");
+
+  const { range, error: rangeError } = parseHistoryRange(url);
+  if (rangeError) {
+    return apiError(400, "INVALID_RANGE", rangeError, { headers: cors });
+  }
 
   if (format === "csv") {
     const request = parsePageRequest(url, EVENT_PAGE_SIZE);
     if (!request) {
-      return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+      return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
     }
 
-    const { items, error } = await getContractEventsPage(params.id, request);
+    const { items, error } = await getContractEventsPage(params.id, { ...request, range });
     if (error) {
-      return NextResponse.json(
-        { events: [], nextCursor: null, error },
-        { status: 502, headers: cors }
-      );
+      return apiError(502, "UPSTREAM_ERROR", error, { headers: cors });
     }
 
     const header = ["ledger", "timestamp", "type", "topic", "value", "txHash"];
@@ -118,35 +117,44 @@ export async function GET(req: Request, { params }: Params) {
     });
   }
 
-  const request = parsePageRequest(url, EVENT_PAGE_SIZE);
+  const request = parsePageRequest(url, EVENT_API_DEFAULT_LIMIT);
   if (!request) {
-    return NextResponse.json({ error: "Invalid cursor" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
-  const sort = parseSort(url);
-  if (url.searchParams.has("sort") && !sort) {
-    return NextResponse.json({ error: "Invalid sort" }, { status: 400, headers: cors });
-  }
-  if (url.searchParams.has("dir") && !sort) {
-    return NextResponse.json({ error: "Invalid sort direction" }, { status: 400, headers: cors });
+  const { sort, error: sortError } = parseSortParams(url, SORT_KEYS);
+  if (sortError) {
+    return apiError(400, "INVALID_SORT", sortError, { headers: cors });
   }
 
-  const { items, nextCursor, error } = await getContractEventsPage(params.id, request);
+  const { filters, error: filterError } = parseEventFilters(url);
+  if (filterError) {
+    return apiError(400, "INVALID_FILTER", filterError, { headers: cors });
+  }
+
+  const { items, nextCursor, error } = await getContractEventsPage(params.id, { ...request, range });
 
   if (error) {
-    return NextResponse.json(
-      { events: items, nextCursor, error },
-      { status: 502, headers: cors }
-    );
+    return apiError(502, "UPSTREAM_ERROR", error, { headers: cors });
   }
-  const events = sort ? sortEvents(items, sort.sort, sort.dir) : items;
+  const events = sort ? sortEvents(items, sort.key, sort.dir) : items;
   return NextResponse.json({ events, nextCursor, error: null }, { headers: cors });
-}
+}, (req, res) => {
+  for (const [key, value] of Object.entries(corsHeaders(req))) res.headers.set(key, value);
+  return res;
+});
+
+export const { POST, PUT, PATCH, DELETE } = {
+  POST: methodNotAllowed("GET, OPTIONS"),
+  PUT: methodNotAllowed("GET, OPTIONS"),
+  PATCH: methodNotAllowed("GET, OPTIONS"),
+  DELETE: methodNotAllowed("GET, OPTIONS"),
+};
 
 function sortEvents(
   items: Awaited<ReturnType<typeof getContractEventsPage>>["items"],
   sort: SortKey,
-  dir: SortDir,
+  dir: SortDirection,
 ): typeof items {
   const factor = dir === "asc" ? 1 : -1;
   const value = (item: (typeof items)[number]): number | string => {
@@ -157,7 +165,13 @@ function sortEvents(
   return [...items].sort((a, b) => {
     const av = value(a);
     const bv = value(b);
-    if (typeof av === "number" && typeof bv === "number") return (av - bv) * factor;
-    return String(av).localeCompare(String(bv)) * factor;
+    const primary =
+      typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : String(av).localeCompare(String(bv));
+    if (primary !== 0) return primary * factor;
+    const ledgerTie = (a.ledger ?? 0) - (b.ledger ?? 0);
+    if (ledgerTie !== 0) return ledgerTie * factor;
+    return (a.id ?? "").localeCompare(b.id ?? "") * factor;
   });
 }

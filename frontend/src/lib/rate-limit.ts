@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import type { NextResponse } from "next/server";
+import { apiError } from "./api-error";
 
 const WINDOW_MS = 60_000;
 const DEFAULT_MAX_PER_WINDOW = 30;
@@ -159,6 +160,14 @@ export function getClientKey(req: Request): string {
   return "direct";
 }
 
+/** The 429 every route returns once a caller is over its limit. */
+export function rateLimitedResponse(retryAfter = 60): NextResponse {
+  return apiError(429, "RATE_LIMITED", "Rate limit exceeded. Try again shortly.", {
+    details: { retryAfter },
+    headers: { "Retry-After": String(retryAfter) },
+  });
+}
+
 /**
  * HTTP-level helper: returns a 429 NextResponse if the caller is over the
  * limit, or null if the request should proceed.
@@ -172,13 +181,7 @@ export function rateLimitRequest(
   const result = rateLimit(key, max, WINDOW_MS);
 
   if (!result.success) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded. Try again shortly." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(result.retryAfter ?? 60) },
-      }
-    );
+    return rateLimitedResponse(result.retryAfter);
   }
 
   return null;
