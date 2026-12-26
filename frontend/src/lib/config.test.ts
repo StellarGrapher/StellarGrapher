@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { configWarnings, detectNetworkFromUrl, parseNetwork, resolveConfig } from "./config";
+import { configWarnings, detectNetworkFromUrl, parseNetwork, parseRpcTimeoutMs, resolveConfig } from "./config";
 
 describe("parseNetwork", () => {
   it("accepts the documented values", () => {
@@ -56,6 +56,19 @@ describe("resolveConfig", () => {
   it("treats an empty string as unset rather than as an endpoint", () => {
     const cfg = resolveConfig({ NEXT_PUBLIC_HORIZON_URL: "" });
     expect(cfg.horizonUrl).toBe("https://horizon-testnet.stellar.org");
+  });
+});
+
+describe("parseRpcTimeoutMs", () => {
+  it("accepts a positive whole number of milliseconds", () => {
+    expect(parseRpcTimeoutMs("2500")).toBe(2500);
+    expect(resolveConfig({ SOROBAN_RPC_TIMEOUT_MS: "2500" }).rpcTimeoutMs).toBe(2500);
+  });
+
+  it("falls back to 10 seconds rather than leaving requests unbounded", () => {
+    for (const raw of [undefined, "", "0", "-1", "1.5", "10s", "Infinity", "2147483648"]) {
+      expect(parseRpcTimeoutMs(raw)).toBe(10_000);
+    }
   });
 });
 

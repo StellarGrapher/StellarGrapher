@@ -15,8 +15,29 @@ function write(level: "warn" | "error", message: string, ...details: unknown[]) 
   console[level](`[req:${currentRequestId() ?? "-"}] ${message}`, ...details);
 }
 
-/** Server-side logging. Every line is prefixed with the request ID. */
+/**
+ * One JSON object per line, shaped like the indexer's logs (indexer/src/logger.ts)
+ * so an aggregator can query the fields of both.
+ */
+function writeEvent(level: "info" | "warn", msg: string, fields: Record<string, unknown>) {
+  console[level](
+    JSON.stringify({
+      level,
+      timestamp: new Date().toISOString(),
+      service: "frontend",
+      requestId: currentRequestId(),
+      msg,
+      ...fields,
+    })
+  );
+}
+
+/**
+ * Server-side logging. Messages are prefixed with the request ID; events are
+ * JSON lines that carry it as `requestId`.
+ */
 export const logger = {
   warn: (message: string, ...details: unknown[]) => write("warn", message, ...details),
   error: (message: string, ...details: unknown[]) => write("error", message, ...details),
+  event: writeEvent,
 };

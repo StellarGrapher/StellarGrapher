@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import EventLog from "./EventLog";
 import SectionHeader from "./SectionHeader";
 import EmptyState from "./EmptyState";
+import RefreshButton from "./RefreshButton";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { filterEventsByTopic } from "@/lib/event-filter";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { apiErrorMessage } from "@/lib/api-error-message";
@@ -70,8 +72,15 @@ export default function LiveEventLog({
   const [anyTopic, setAnyTopic] = useState(false);
   const filterKey = `prism:event-filter:${contractId}`;
 
-  // The filter is kept in sessionStorage so it survives moving between views.
+  // A filter in the URL (`topic`, `anyTopic`) wins so a copied link reproduces it.
+  // Otherwise the filter is kept in sessionStorage so it survives moving between views.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("topic") || params.has("anyTopic")) {
+      setTopicQuery(params.get("topic") ?? "");
+      setAnyTopic(params.get("anyTopic") === "1");
+      return;
+    }
     let saved: { query?: unknown; anyTopic?: unknown } | null = null;
     try {
       saved = JSON.parse(window.sessionStorage.getItem(filterKey) ?? "null");
@@ -90,6 +99,16 @@ export default function LiveEventLog({
     } catch {
       // The filter still applies; it just won't persist.
     }
+    // replaceState rather than a router navigation: the list is already on screen,
+    // and re-rendering the page would just make the input flicker. Other params
+    // (such as `network`) are kept so the copied link still names its network.
+    const url = new URL(window.location.href);
+    const trimmed = query.trim();
+    if (trimmed) url.searchParams.set("topic", trimmed);
+    else url.searchParams.delete("topic");
+    if (matchAny) url.searchParams.set("anyTopic", "1");
+    else url.searchParams.delete("anyTopic");
+    window.history.replaceState(null, "", url);
   }
 
   const applyResult = useCallback((result: EventsResult) => {
@@ -181,14 +200,17 @@ export default function LiveEventLog({
             live
           />
         </div>
-        {exportCsv && (
-          <a
-            href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
-            className="text-sm text-prism-accent hover:underline print:hidden"
-          >
-            Export CSV
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <RefreshButton what="events" refreshing={refreshing} onRefresh={refresh} />
+          {exportCsv && (
+            <a
+              href={`/api/contract/${encodeURIComponent(contractId)}/events?format=csv`}
+              className="text-sm text-prism-accent hover:underline print:hidden"
+            >
+              Export CSV
+            </a>
+          )}
+        </div>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
         <input
@@ -213,7 +235,22 @@ export default function LiveEventLog({
             {visibleEvents.length} of {events.length} loaded events
           </span>
         )}
+        {filtering && (
+          <button
+            type="button"
+            onClick={() => updateFilter("", false)}
+            className="text-xs text-prism-accent hover:underline print:hidden"
+          >
+            Clear filter
+          </button>
+        )}
       </div>
+      {rpcFallback && (
+        <p className="mb-3 text-xs text-prism-muted">
+          No indexer is configured, so these events come from the RPC node. Events only reach back as far as the
+          node&apos;s retention window (about 24h), and older events are not shown.
+        </p>
+      )}
       {filtering && (
         <p className="hidden print:block mb-3 text-xs text-prism-muted">
           Filtered by {anyTopic ? "any topic" : "topic[0]"} containing &quot;{topicQuery.trim()}&quot;:{" "}

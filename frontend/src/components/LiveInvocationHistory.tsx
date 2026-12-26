@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import InvocationHistory from "./InvocationHistory";
+import RefreshButton from "./RefreshButton";
 import SectionHeader from "./SectionHeader";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import type { InvocationHistoryItem } from "@/types";
@@ -38,36 +40,30 @@ export default function LiveInvocationHistory({
 }: Props) {
   const [items, setItems] = useState(initialItems);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
-  const [error, setError] = useState<string | null>(null);
-  const [retrying, setRetrying] = useState(false);
+  const [fnQuery, setFnQuery] = useState("");
 
-  // Failures keep the last good items on screen and surface a Retry for this panel only.
+  const filterQuery = fnQuery.trim();
+  const visibleItems =
+    filterQuery === ""
+      ? items
+      : items.filter((item) => (item.functionName ?? "").toLowerCase().includes(filterQuery.toLowerCase()));
+
+  const [failed, setFailed] = useState(false);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/contract/${contractId}/invocations`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (!res.ok || data.error) {
-        setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
-        return;
-      }
       setItems(data.invocations);
       setNextCursor(data.nextCursor ?? null);
-      setError(null);
+      setFailed(false);
     } catch {
-      setError("The invocations API could not be reached.");
+      // The last good data stays on screen.
+      setFailed(true);
     }
   }, [contractId]);
-
-  useEffect(() => {
-    const id = setInterval(load, intervalMs);
-    return () => clearInterval(id);
-  }, [load, intervalMs]);
-
-  async function retry() {
-    setRetrying(true);
-    await load();
-    setRetrying(false);
-  }
+  const { refresh, refreshing } = useLiveRefresh(load, intervalMs);
 
   return (
     <>
@@ -77,6 +73,7 @@ export default function LiveInvocationHistory({
         </div>
         <div className="flex flex-wrap items-center gap-3 mb-3">
           {children}
+          <RefreshButton what="invocations" refreshing={refreshing} onRefresh={refresh} />
           {exportCsv && (
             <a
               href={`/api/contract/${encodeURIComponent(contractId)}/invocations?format=csv`}
@@ -87,13 +84,29 @@ export default function LiveInvocationHistory({
           )}
         </div>
       </div>
-      <InvocationHistory
-        items={items}
-        derivedFromEvents={derivedFromEvents}
-        error={error}
-        onRetry={retry}
-        retrying={retrying}
-      />
+      {failed && (
+        <p role="status" className="mb-3 text-xs text-prism-muted">
+          Refresh failed; showing earlier data.
+        </p>
+      )}
+      {items.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
+          <input
+            type="search"
+            value={fnQuery}
+            onChange={(e) => setFnQuery(e.target.value)}
+            placeholder="Filter by function name"
+            aria-label="Filter invocations by function name"
+            className="flex-1 min-w-[160px] max-w-md bg-prism-bg border border-prism-border rounded-lg px-3 py-2 text-xs font-mono outline-none focus:border-prism-accent"
+          />
+          {filterQuery !== "" && (
+            <span role="status" className="text-xs text-prism-muted">
+              {visibleItems.length} of {items.length} loaded invocations
+            </span>
+          )}
+        </div>
+      )}
+      <InvocationHistory items={visibleItems} derivedFromEvents={derivedFromEvents} filterQuery={filterQuery} />
     </>
   );
 }

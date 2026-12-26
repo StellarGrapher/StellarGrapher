@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { shortHash } from "@/lib/format";
 import { labelEventData, labelEventTopics, matchEventSpec } from "@/lib/event-spec";

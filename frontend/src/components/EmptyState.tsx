@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./NetworkLink";
 
 export type EmptyStateIcon = "storage" | "events" | "invocations" | "search";
 
@@ -17,10 +17,17 @@ interface Props {
   children: React.ReactNode;
   /** Where to go next. Absolute URLs open in a new tab. */
   action?: { label: string; href: string };
+  /**
+   * Optional network label (e.g. "mainnet" or "testnet") shown as a badge so
+   * guidance can be scoped to the network the user is currently viewing.
+   */
+  network?: string;
+  /** Optional network-specific guidance rendered below the main explanation. */
+  guidance?: React.ReactNode;
 }
 
 /** What a list or a section shows when it has nothing to display. */
-export default function EmptyState({ icon, title, children, action }: Props) {
+export default function EmptyState({ icon, title, children, action, network, guidance }: Props) {
   const actionClass = "mt-3 inline-block text-sm font-medium text-prism-accent hover:underline";
 
   return (
@@ -37,8 +44,16 @@ export default function EmptyState({ icon, title, children, action }: Props) {
       >
         <path d={ICON_PATHS[icon]} />
       </svg>
+      {network && (
+        <span className="mb-2 inline-block max-w-full truncate rounded-full border border-prism-border bg-prism-bg px-2 py-0.5 text-xs font-medium text-prism-muted">
+          {network}
+        </span>
+      )}
       <p className="mb-1 text-sm font-semibold text-prism-strong break-all">{title}</p>
-      <p className="max-w-md text-sm text-prism-muted">{children}</p>
+      <p className="max-w-md text-sm text-prism-muted break-words">{children}</p>
+      {guidance && (
+        <div className="mt-2 max-w-md text-sm text-prism-muted break-words">{guidance}</div>
+      )}
       {action &&
         (action.href.startsWith("http") ? (
           <a href={action.href} target="_blank" rel="noopener noreferrer" className={actionClass}>
