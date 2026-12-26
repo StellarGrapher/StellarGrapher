@@ -93,6 +93,16 @@ jobs:
       # a different target and profile than the tests above.
       - run: cargo build --release --target wasm32v1-none
 
+  example-secrets:
+    name: Scan config examples for secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Fails when a published .env.example or docker-compose file contains a
+      # secret-looking value. Uses only Node built-ins, so no install step.
+      - run: node --test scripts/
+      - run: node scripts/check-example-secrets.mjs
+
   docker:
     name: Docker Images & Compose Config
     runs-on: ubuntu-latest

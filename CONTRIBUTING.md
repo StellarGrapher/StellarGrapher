@@ -97,6 +97,15 @@ cargo build         # Build contracts
 cargo test          # Run contract tests
 ```
 
+### Config examples (`scripts/`)
+
+```bash
+node --test scripts/                    # Test the secret scanner
+node scripts/check-example-secrets.mjs  # Scan tracked .env.example and docker-compose files
+```
+
+CI runs both. A value that looks like a secret (a Stellar `S...` seed, a private key, a token, or a non-placeholder password or `*_TOKEN`/`*_SECRET` value) fails the build. Leave such values empty or use a `${VAR}` placeholder.
+
 ## Rust / Soroban Contract Contributions
 
 The contracts in `contracts/` are Rust smart contracts targeting Soroban.
