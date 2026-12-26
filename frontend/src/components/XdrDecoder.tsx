@@ -103,7 +103,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
               ) : (
                 <dl className="space-y-3">
                   {result.fields.map((field) => (
-                    <div key={field.label} className="grid grid-cols-[10rem_1fr] gap-3 items-start">
+                    <div key={field.label} className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-1 sm:gap-3 items-start">
                       <dt className="text-xs text-prism-muted">{field.label}</dt>
                       <dd className="text-xs font-mono break-all whitespace-pre-wrap">{field.value}</dd>
                     </div>
