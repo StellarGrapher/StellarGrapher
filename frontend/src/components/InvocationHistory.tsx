@@ -2,9 +2,10 @@ import Link from "./NetworkLink";
 import type { InvocationHistoryItem } from "@/types";
 import { shortHash } from "@/lib/format";
 import EmptyState from "@/components/EmptyState";
+import ErrorState from "@/components/ErrorState";
 import RelativeTime from "@/components/RelativeTime";
+import RetryButton from "@/components/RetryButton";
 import Term from "@/components/Term";
-import { handleListArrowKeys } from "@/lib/list-keyboard-nav";
 
 const INVOKE_DOCS_URL =
   "https://developers.stellar.org/docs/build/guides/transactions/invoke-contract-tx-sdk";
@@ -50,14 +51,18 @@ export default function InvocationHistory({ items, derivedFromEvents, filterQuer
     return (
       <>
         {notice}
-        <EmptyState
-          icon="invocations"
-          title="No invocation history"
-          action={{ label: "Invoke a contract", href: INVOKE_DOCS_URL }}
-        >
-          No recent invocations found. This contract may not emit events (invocation history is derived from
-          them), or its recent activity may be outside the RPC node&apos;s retention window.
-        </EmptyState>
+        {error ? (
+          errorBlock
+        ) : (
+          <EmptyState
+            icon="invocations"
+            title="No invocation history"
+            action={{ label: "Invoke a contract", href: INVOKE_DOCS_URL }}
+          >
+            No recent invocations found. This contract may not emit events (invocation history is derived from
+            them), or its recent activity may be outside the RPC node&apos;s retention window.
+          </EmptyState>
+        )}
       </>
     );
   }
@@ -65,13 +70,13 @@ export default function InvocationHistory({ items, derivedFromEvents, filterQuer
   return (
     <>
       {notice}
-      <div className="space-y-2" onKeyDown={handleListArrowKeys}>
+      {errorBlock}
+      <div className="space-y-2">
         {items.map((item) => (
           <Link
             key={item.txHash}
             href={`/tx/${item.txHash}`}
-            data-nav-item=""
-            className="flex items-center justify-between gap-3 rounded-lg border border-prism-border bg-prism-surface p-3 hover:border-prism-accent transition text-sm outline-none focus-visible:ring-2 focus-visible:ring-prism-accent"
+            className="flex items-center justify-between gap-3 rounded-lg border border-prism-border bg-prism-surface p-3 hover:border-prism-accent transition text-sm"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span

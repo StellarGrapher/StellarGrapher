@@ -15,6 +15,21 @@ const STREAM_FALLBACK_POLL_MS = 6_000;
 /** Delay before reopening a stream the browser has given up on. */
 const STREAM_RETRY_MS = 15_000;
 
+type EventsResult = { events: ContractEvent[]; nextCursor: string | null } | { error: string };
+
+async function fetchEvents(contractId: string, limit: number): Promise<EventsResult> {
+  try {
+    const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      return { error: apiErrorMessage(data) ?? "The RPC node rejected the request." };
+    }
+    return { events: data.events, nextCursor: data.nextCursor ?? null };
+  } catch {
+    return { error: "The events API could not be reached." };
+  }
+}
+
 interface Props {
   contractId: string;
   initialEvents: ContractEvent[];
@@ -51,6 +66,7 @@ export default function LiveEventLog({
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
   const [error, setError] = useState<string | null>(initialError);
   const [streaming, setStreaming] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   const [topicQuery, setTopicQuery] = useState("");
   const [anyTopic, setAnyTopic] = useState(false);
@@ -95,6 +111,23 @@ export default function LiveEventLog({
     window.history.replaceState(null, "", url);
   }
 
+  const applyResult = useCallback((result: EventsResult) => {
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    setEvents(result.events);
+    setNextCursor(result.nextCursor);
+    setError(null);
+  }, []);
+
+  // Retries only this panel's fetch; the stream and the other panels are untouched.
+  async function retry() {
+    setRetrying(true);
+    applyResult(await fetchEvents(contractId, limit));
+    setRetrying(false);
+  }
+
   const filtering = topicQuery.trim() !== "";
   const visibleEvents = filterEventsByTopic(events, topicQuery, anyTopic);
 
@@ -109,20 +142,9 @@ export default function LiveEventLog({
       const timer = setInterval(async () => {
         // A response that lands after polling stopped could be older than the stream's data.
         const stale = () => pollTimer !== timer;
-        try {
-          const res = await fetch(`/api/contract/${contractId}/events?limit=${limit}`);
-          const data = await res.json();
-          if (stale()) return;
-          if (!res.ok || data.error) {
-            setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
-            return;
-          }
-          setEvents(data.events);
-          setNextCursor(data.nextCursor ?? null);
-          setError(null);
-        } catch {
-          if (!stale()) setError("The events API could not be reached.");
-        }
+        const result = await fetchEvents(contractId, limit);
+        if (stale()) return;
+        applyResult(result);
       }, everyMs);
       pollTimer = timer;
     }
@@ -165,7 +187,7 @@ export default function LiveEventLog({
       stopPolling();
       setStreaming(false);
     };
-  }, [contractId, intervalMs, limit, rpcFallback]);
+  }, [contractId, intervalMs, limit, rpcFallback, applyResult]);
 
   return (
     <>
@@ -238,7 +260,13 @@ export default function LiveEventLog({
       {filtering && !error && events.length > 0 && visibleEvents.length === 0 ? (
         <EmptyState>No loaded events match this topic filter.</EmptyState>
       ) : (
-        <EventLog events={visibleEvents} specs={specs} error={error} />
+        <EventLog
+          events={visibleEvents}
+          specs={specs}
+          error={error}
+          onRetry={retry}
+          retrying={retrying}
+        />
       )}
     </>
   );

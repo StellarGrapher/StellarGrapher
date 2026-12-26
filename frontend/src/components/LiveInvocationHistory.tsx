@@ -7,6 +7,7 @@ import RefreshButton from "./RefreshButton";
 import SectionHeader from "./SectionHeader";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { INVOCATION_PAGE_SIZE } from "@/lib/contract-lists";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import type { InvocationHistoryItem } from "@/types";
 
 interface Props {
