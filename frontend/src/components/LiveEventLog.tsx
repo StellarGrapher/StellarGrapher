@@ -191,6 +191,15 @@ export default function LiveEventLog({
             {visibleEvents.length} of {events.length} loaded events
           </span>
         )}
+        {filtering && (
+          <button
+            type="button"
+            onClick={() => updateFilter("", false)}
+            className="text-xs text-prism-accent hover:underline print:hidden"
+          >
+            Clear filter
+          </button>
+        )}
       </div>
       {filtering && (
         <p className="hidden print:block mb-3 text-xs text-prism-muted">
