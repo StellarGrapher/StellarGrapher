@@ -39,7 +39,7 @@ DATABASE_URL=postgresql://prism:prism@localhost:5432/prism
 | ----------------------- | -------- | ------------------------------------ | ----------- |
 | `DATABASE_URL`          | **yes**  | *(none)*                             | Postgres connection string. No silent fallback. |
 | `SOROBAN_RPC_URL`       | no       | `https://soroban-testnet.stellar.org`| Soroban RPC endpoint to poll. |
-| `POLL_INTERVAL_MS`      | no       | `5000`                               | Milliseconds between poll cycles. Must be a positive integer. |
+| `POLL_INTERVAL_MS`      | no       | `6000`                               | Milliseconds between poll cycles. Must be a positive integer. |
 | `HEALTH_PORT`           | no       | `8080`                               | Port for the `GET /healthz` and `GET /metrics` endpoints. |
 | `HEALTH_MAX_LEDGER_LAG` | no       | `60`                                 | `/healthz` returns `503` when the cursor trails the network by more than this many ledgers. |
 | `INDEXER_START_LEDGER`  | no       | *(latest ledger)*                    | First ledger to index on a fresh database. Must fall inside the RPC node's retention window. Ignored once a cursor exists. |
@@ -49,7 +49,7 @@ Example `indexer/.env`:
 ```bash
 DATABASE_URL=postgresql://prism:prism@localhost:5432/prism
 SOROBAN_RPC_URL=https://soroban-testnet.stellar.org
-POLL_INTERVAL_MS=5000
+POLL_INTERVAL_MS=6000
 ```
 
 ## Docker Compose (repo root)
