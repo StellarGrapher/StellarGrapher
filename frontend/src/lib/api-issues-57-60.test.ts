@@ -40,6 +40,8 @@ describe("GET /api/health (#57)", () => {
       status: "ok",
       network: "testnet",
       components: { rpc: "ok", horizon: "ok", db: "not_configured" },
+      summary: { total: 3, ok: 2, down: 0, not_configured: 1 },
+      version: "0.1.0",
     });
   });
 

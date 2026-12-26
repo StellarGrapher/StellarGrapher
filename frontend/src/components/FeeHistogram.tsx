@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { buildFeeHistogram, type FeeBucket } from "@/lib/fee-histogram";
 import { formatNumber } from "@/lib/format";
+import { startLedgerPolling } from "@/lib/ledger-polling";
 import type { RecentFees } from "@/lib/horizon";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import RefreshButton from "./RefreshButton";
@@ -38,6 +39,12 @@ function FeeHistogram() {
       // Any earlier data stays on screen.
       setFailed(true);
     }
+    load();
+    const stopPolling = startLedgerPolling(load, REFRESH_MS);
+    return () => {
+      cancelled = true;
+      stopPolling();
+    };
   }, []);
   const { poll, refresh, refreshing } = useLiveRefresh(load, REFRESH_MS);
 

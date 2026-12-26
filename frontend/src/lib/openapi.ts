@@ -73,29 +73,45 @@ interface Operation {
   parameters?: object[];
   requestBody?: object;
   ok: Schema;
+  /** Media type of the 200 response, when it isn't JSON. */
+  okType?: string;
   /** Extra media types of the 200 response. */
   alsoReturns?: Record<string, { schema: Schema }>;
-  /** Error statuses beyond the 429 and 500 every route can answer with. */
+  /** Error statuses beyond the 429, 500 and 503 every route can answer with. */
   errors?: Record<number, string>;
+  /** For the health probes: not rate-limited, and a 503 has the same body as a 200. */
+  probe?: boolean;
   /** Statuses whose body may be the older `{ "error": "message" }` shape. */
   legacy?: number[];
 }
 
 function operation(op: Operation) {
   const errors: Record<number, string> = {
-    ...op.errors,
-    429: "`RATE_LIMITED`",
+    ...(op.probe
+      ? {}
+      : {
+          429: "`RATE_LIMITED`",
+          503: "`UPSTREAM_BUSY`: Horizon or the RPC node asked Prism to wait; see `Retry-After`",
+        }),
     500: "`INTERNAL_ERROR`",
+    ...op.errors,
   };
   const ok = jsonResponse("Success", op.ok);
   const responses: Record<string, object> = {
-    200: { ...ok, content: { ...ok.content, ...op.alsoReturns } },
+    200: {
+      ...ok,
+      content: { [op.okType ?? "application/json"]: { schema: op.ok }, ...op.alsoReturns },
+    },
   };
   for (const [status, description] of Object.entries(errors)) {
     const legacy = op.legacy?.includes(Number(status));
     responses[status] = jsonResponse(
       description,
-      legacy ? { anyOf: [ref("Error"), ref("LegacyError")] } : ref("Error")
+      op.probe && status === "503"
+        ? op.ok
+        : legacy
+          ? { anyOf: [ref("Error"), ref("LegacyError")] }
+          : ref("Error")
     );
   }
   return {
@@ -132,6 +148,31 @@ const paths = {
       },
     },
   },
+  "/api/health": get({
+    operationId: "getHealth",
+    tag: "Health",
+    summary: "Status of the RPC, Horizon and Postgres components",
+    description: "Same report as `/api/health/ready`.",
+    ok: ref("HealthReport"),
+    errors: { 503: "A configured component is down" },
+    probe: true,
+  }),
+  "/api/health/live": get({
+    operationId: "getLiveness",
+    tag: "Health",
+    summary: "Whether the Prism process is running",
+    description: "Never checks an upstream or the database.",
+    ok: object({ status: oneOfStrings("ok") }),
+    probe: true,
+  }),
+  "/api/health/ready": get({
+    operationId: "getReadiness",
+    tag: "Health",
+    summary: "Whether Prism can serve data",
+    ok: ref("HealthReport"),
+    errors: { 503: "A configured component is down" },
+    probe: true,
+  }),
   "/api/ledger/{seq}": get({
     operationId: "getLedger",
     tag: "Ledgers",
@@ -264,6 +305,17 @@ const paths = {
       502: "`UPSTREAM_ERROR`",
     },
     legacy: [400],
+  }),
+  "/api/contract/{id}/events/stream": get({
+    operationId: "streamContractEvents",
+    tag: "Contracts",
+    summary: "Live event stream (Server-Sent Events)",
+    description:
+      "Sends an `events` message with `{ events, nextCursor }`, the 50 newest events, on connect and whenever they change. The server ends each stream after five minutes; reconnect to continue. Requires the indexer.",
+    parameters: [contractId],
+    ok: string,
+    okType: "text/event-stream",
+    errors: { 400: "`INVALID_PARAMETER`", 503: "`INDEXER_NOT_CONFIGURED`" },
   }),
   "/api/contract/{id}/invocations": get({
     operationId: "listContractInvocations",
@@ -404,6 +456,14 @@ const schemas: Record<string, Schema> = {
     ),
   }),
   LegacyError: object({ error: string }),
+  HealthReport: object({
+    status: oneOfStrings("ok", "degraded"),
+    components: object({
+      rpc: oneOfStrings("ok", "down"),
+      horizon: oneOfStrings("ok", "down"),
+      db: oneOfStrings("ok", "down", "not_configured"),
+    }),
+  }),
   Ledger: object({
     sequence: integer,
     hash: string,

@@ -10,6 +10,7 @@ import { getContractTtls } from "@/lib/soroban";
 import { ACCOUNT_CONTRACT_PAGE_SIZE } from "@/lib/contract-lists";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/page-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -23,16 +24,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const description = xlm
       ? `Stellar account ${params.id} — ${xlm.balance} XLM, ${account.subentryCount} subentries, ${account.signerCount} signers.`
       : `Stellar account ${params.id} — ${account.subentryCount} subentries, ${account.signerCount} signers.`;
-    return {
-      title,
-      description,
-      openGraph: { title, description },
-    };
+    return pageMetadata({ title, description });
   } catch {
-    return {
-      title,
-      description: `Stellar account ${params.id}.`,
-    };
+    return pageMetadata({ title, description: `Stellar account ${params.id}.` });
   }
 }
 

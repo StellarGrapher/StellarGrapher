@@ -2,6 +2,7 @@ import { config, type StellarNetwork } from "./config";
 import { checkRpcHealth } from "./soroban";
 import { checkHorizonHealth } from "./horizon";
 import { isIndexerConfigured, pingDatabase } from "./indexed-db";
+import packageJson from "../../package.json";
 
 export type ComponentStatus = "ok" | "down" | "not_configured";
 
@@ -10,6 +11,8 @@ export interface HealthReport {
   /** The network this deployment is configured for, whatever the endpoints serve. */
   network: StellarNetwork;
   components: { rpc: ComponentStatus; horizon: ComponentStatus; db: ComponentStatus };
+  summary: { total: number; ok: number; down: number; not_configured: number };
+  version: string;
 }
 
 const CHECK_TIMEOUT_MS = 3_000;
@@ -45,6 +48,18 @@ async function runChecks(): Promise<HealthReport> {
     status: degraded ? "degraded" : "ok",
     network: config.network,
     components: { rpc, horizon, db },
+  const components = { rpc, horizon, db };
+  const statuses = Object.values(components);
+  return {
+    status: degraded ? "degraded" : "ok",
+    components,
+    summary: {
+      total: statuses.length,
+      ok: statuses.filter((value) => value === "ok").length,
+      down: statuses.filter((value) => value === "down").length,
+      not_configured: statuses.filter((value) => value === "not_configured").length,
+    },
+    version: process.env.PRISM_VERSION?.trim() || packageJson.version,
   };
 }
 

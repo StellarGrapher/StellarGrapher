@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import XdrDecoder from "@/components/XdrDecoder";
 import { decodeXdrAction } from "@/lib/actions";
+import { pageMetadata } from "@/lib/page-metadata";
 import { base64FromQueryParam } from "@/lib/xdr";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "XDR Decoder | Prism",
   description:
     "Decode raw base64 Stellar/Soroban XDR — transaction envelopes, results, meta, ledger entries and keys, contract spec entries, and ScVals.",
-};
+});
 
 const DEFAULT_MAX_XDR_INPUT_BYTES = 1024 * 1024;
 

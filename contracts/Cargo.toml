@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["showcase"]
+members = ["showcase", "showcase-token"]
 
 [workspace.dependencies]
 soroban-sdk = "25"

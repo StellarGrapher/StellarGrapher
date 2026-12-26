@@ -46,6 +46,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Caching an event stream would buffer it for as long as it stays open.
+  if (request.headers.get("accept") === "text/event-stream") return;
 
   if (url.pathname.startsWith("/_next/static/") || /\.(?:png|svg|ico|woff2?)$/.test(url.pathname)) {
     event.respondWith(cacheFirst(request));

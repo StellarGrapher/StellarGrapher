@@ -62,10 +62,11 @@ services:
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
       DATABASE_IDLE_TIMEOUT_MS: ${DATABASE_IDLE_TIMEOUT_MS:-10000}
       DATABASE_SSL: ${DATABASE_SSL:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-}
     ports:
       - "3000:3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/live').then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 5
