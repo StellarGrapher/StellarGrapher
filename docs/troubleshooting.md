@@ -51,8 +51,8 @@ several indexers behind one egress IP, can exceed the node's budget.
 
 - Point `SOROBAN_RPC_URL` at your own Soroban RPC node, or a provider plan with
   a higher limit.
-- Increase `POLL_INTERVAL_MS` so the indexer polls less often (the default is
-  `5000` ms). The indexer already retries with exponential backoff and jitter
+- Increase `INDEXER_POLL_INTERVAL_MS` so the indexer polls less often when caught
+  up (the default is `6000` ms). The indexer already retries with exponential backoff and jitter
   (1 s doubling to a 60 s cap) and resets once a poll succeeds, so transient
   429s do not lose data — the cursor only advances after a successful page.
 - Run fewer indexer replicas against the same RPC endpoint.
@@ -104,7 +104,9 @@ already holds the host port.
 ## General diagnostics
 
 - **Indexer health:** `curl http://localhost:8080/healthz` — `200` is healthy,
-  `503` means the cursor is lagging beyond `HEALTH_MAX_LEDGER_LAG`.
+  `503` means the cursor is lagging beyond `HEALTH_MAX_LEDGER_LAG`. To find out why
+  it is lagging, follow
+  [diagnosing and resolving indexer lag](../indexer/README.md#diagnosing-and-resolving-indexer-lag).
 - **Frontend health:** `curl http://localhost:3000/` should return `200`.
 - **Logs:** `docker compose logs -f indexer` and
   `docker compose logs -f frontend`. Compose rotates each container's logs at 10 MB

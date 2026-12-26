@@ -153,7 +153,7 @@ sequenceDiagram
     participant DB as Postgres (Prisma)
     participant H as Health server
 
-    loop every poll (POLL_INTERVAL_MS, or immediately when behind)
+    loop every poll (INDEXER_POLL_INTERVAL_MS, or immediately when behind)
         I->>R: getLatestLedger()
         R-->>I: latest ledger
         I->>R: getTransactions(startLedger=cursor+1, limit=50)
@@ -392,6 +392,48 @@ Two kinds of retention are involved, and they are separate:
 On a host that does not run the compose file, set up rotation with whatever runs the process (systemd journal limits, a container runtime's log driver, or `logrotate` for redirected output). The indexer does not rotate or delete log files itself.
 
 Logs never contain `ADMIN_TOKEN` or `DATABASE_URL`, and slow-query lines redact their parameters. Logs do include each RPC endpoint URL as configured. If a provider puts an API key in that URL, the key is in the logs, so restrict who can read them and their retention accordingly.
+
+## Diagnosing and Resolving Indexer Lag
+
+Lag is `latestLedger - cursor`: how many ledgers the indexer has yet to process. Once caught up, a small lag (a few ledgers) is normal, because the indexer polls every `INDEXER_POLL_INTERVAL_MS`. Lag that keeps growing, or stays above `HEALTH_MAX_LEDGER_LAG`, means the indexer is not keeping up.
+
+### 1. Read the health endpoint
+
+```bash
+curl -s http://localhost:8080/healthz
+```
+
+| What you see | Meaning | Next step |
+| ------------ | ------- | --------- |
+| `"lastPollFailed": true` | The latest poll failed, so the cursor is not moving | Step 3, first row |
+| `"healthy": false`, `"lastPollFailed": false` | Lag is above `HEALTH_MAX_LEDGER_LAG` | Steps 2 and 3 |
+| Connection refused | The process is not running, or `HEALTH_PORT` differs | Check the container or process and its logs |
+
+### 2. Find out whether lag is growing
+
+- **Metrics:** `indexer_lag_ledgers` (see [Metrics Endpoint](#metrics-endpoint)). Falling means catching up, flat and high means stalled, rising means falling behind.
+- **Logs:** a `ledger lag` line is written at most once a minute with `lag`, `latestNetworkLedger` and `lastIndexedLedger`. Each committed page logs `processed through ledger`, so no recent lines of that kind means the cursor has stopped.
+
+```bash
+docker compose logs --since 10m indexer | grep -E 'ledger lag|processed through ledger|poll failed'
+```
+
+### 3. Match the symptom to a cause
+
+| Symptom in logs or health | Likely cause | Fix |
+| ------------------------- | ------------ | --- |
+| `poll failed, retrying` with `retryInMs` growing | RPC is unreachable, erroring or rate-limiting (HTTP `429`) | Test the endpoint with `getHealth`. Add a fallback with `SOROBAN_RPC_URLS`, or use your own node or a higher-limit plan (see [RPC endpoint returning 429](../docs/troubleshooting.md#rpc-endpoint-returning-429)). The indexer retries with backoff and resumes on its own once the RPC recovers. |
+| `RPC endpoint failed repeatedly; switched to fallback` | The primary endpoint failed `SOROBAN_RPC_FAILOVER_THRESHOLD` times in a row | Fix or replace the primary. The indexer switches back when it recovers. |
+| `ledger is before the RPC node's retention window, skipping ahead` or `RPC returned a partial page; recording a gap` | The indexer fell behind the RPC node's retention window, so ledgers were skipped rather than lagging | The skipped ledgers cannot be fetched again from that node. Check `indexer_gaps` (exposed as `historyGaps`). Keep the indexer running so the cursor stays inside the window. |
+| `slow database query` or `database pool wait` warnings, cursor advancing slowly | Postgres is the bottleneck | Check database load, disk and connection count. The slow-query threshold is set by `SLOW_QUERY_MS`. Pages hold a fixed 50 transactions, so batch size is not a tuning option. |
+| Lag stays high and no errors are logged, and `processed through ledger` has stopped | The process is stuck or stopped | Restart it. The cursor is saved on restart, and a page in progress is finished before exit (see [Failure Behaviour](#failure-behaviour)). |
+| Lag is large right after a first start | No cursor existed, so the indexer began at the latest ledger | This is not lag. Set `INDEXER_START_LEDGER` to start earlier, within the RPC retention window, and use `backfill` for history beyond the live start. |
+
+### Tuning notes
+
+- `INDEXER_POLL_INTERVAL_MS` applies only when the indexer is caught up. While behind, it polls back to back, so lowering the interval does not speed up catch-up.
+- `HEALTH_MAX_LEDGER_LAG` changes only what `/healthz` reports (and the Compose healthcheck). It does not change indexing speed, so raising it hides lag rather than fixing it.
+- After a backlog clears, `lag` falls back to a few ledgers and `/healthz` returns `200` again. No manual step is needed.
 
 ## Retention Gap
 

@@ -13,6 +13,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 
 ### Added
 - Docker Compose rotates the indexer's and frontend's container logs at 10 MB, keeping 5 files; the indexer README documents log retention and `LOG_LEVEL` (#322)
+- The indexer README explains how to inspect and resolve indexer lag: reading `/healthz`, the `indexer_lag_ledgers` metric, the matching log lines, and the fix for each cause (#317)
 
 ### Changed
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
