@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { decodeXdrAction } from "@/lib/actions";
 import type { XdrDecodeResult } from "@/lib/xdr";
 import CopyButton from "@/components/CopyButton";
@@ -36,6 +36,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
   const [input, setInput] = useState(initialInput);
   const [result, setResult] = useState<DecodeState>(initialResult);
   const [pending, startTransition] = useTransition();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   /**
    * Keep the address bar in step with what's on screen, so a decode can be
@@ -71,6 +72,7 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
     <div>
       <form onSubmit={handleSubmit}>
         <textarea
+          ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           spellCheck={false}
@@ -99,7 +101,21 @@ export default function XdrDecoder({ initialInput = "", initialResult = null }: 
       {result && (
         <div className="mt-5">
           {"error" in result ? (
-            <p className="text-prism-red text-sm">{result.error}</p>
+            // Recoverable: the input is still in the textarea, so the reader can
+            // fix it and resubmit. This button moves focus there from the result.
+            <div role="alert" className="rounded-xl border border-prism-border bg-prism-surface p-5">
+              <p className="text-prism-red text-sm break-words">{result.error}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  textareaRef.current?.focus();
+                  textareaRef.current?.select();
+                }}
+                className="mt-3 border border-prism-border px-4 py-2 rounded-lg text-xs font-medium text-prism-muted hover:text-prism-strong transition"
+              >
+                Edit input
+              </button>
+            </div>
           ) : (
             <div className="rounded-xl border border-prism-border bg-prism-surface p-5">
               <div className="flex items-center gap-3 mb-4">
