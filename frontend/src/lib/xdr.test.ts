@@ -904,7 +904,11 @@ describe("decodeTransactionFailure", () => {
 
   it("reports a result it can't parse as undecodable, not as a success", () => {
     expect(decodeTransactionFailure("not xdr")).toEqual({ status: "undecodable" });
-    expect(decodeTransactionFailure("")).toEqual({ status: "undecodable" });
+  });
+
+  it("reports an absent result as missing, not as undecodable", () => {
+    expect(decodeTransactionFailure("")).toEqual({ status: "missing" });
+    expect(decodeTransactionFailure("  \n ")).toEqual({ status: "missing" });
   });
 
   describe("per-operation results", () => {

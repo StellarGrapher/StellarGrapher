@@ -19,6 +19,20 @@ export function cacheHeaders(etag: string, ageSeconds?: number | null): Record<s
   return headers;
 }
 
+<<<<<<< HEAD
+=======
+/** Whether `If-None-Match` names this ETag, using the weak comparison RFC 9110 requires. */
+export function matchesEtag(ifNoneMatch: string | null, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+
+  const opaque = (tag: string) => tag.trim().replace(/^W\//, "");
+  return ifNoneMatch.split(",").some((tag) => {
+    const trimmed = tag.trim();
+    return trimmed === "*" || opaque(trimmed) === opaque(etag);
+  });
+}
+
+>>>>>>> origin/main
 /**
  * ETag for a contract's WASM response. The upload ledger alone could repeat
  * (a contract upgraded between two WASMs uploaded in one ledger), so the hash
@@ -26,13 +40,6 @@ export function cacheHeaders(etag: string, ageSeconds?: number | null): Record<s
  */
 export function wasmEtag(uploadLedger: number, wasmHash: string): string {
   return `W/"${uploadLedger}-${wasmHash.slice(0, 16)}"`;
-}
-
-/** Whether an `If-None-Match` header covers `etag`, using weak comparison. */
-export function matchesEtag(ifNoneMatch: string | null, etag: string): boolean {
-  if (!ifNoneMatch) return false;
-  const opaque = (tag: string) => tag.trim().replace(/^W\//, "");
-  return ifNoneMatch.split(",").some((tag) => tag.trim() === "*" || opaque(tag) === opaque(etag));
 }
 
 /** The 304 to send when the client already holds this version, otherwise null. */
