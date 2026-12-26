@@ -1,7 +1,32 @@
 # Troubleshooting
 
 A guide to the problems self-hosters hit most often, and how to diagnose them.
-Each section lists the symptom, the usual cause, and the fix.
+Each section lists the symptom, the usual cause, and the fix. If the symptom
+doesn't match any section, start with the
+[partial outage guide](./partial-outage-guide.md).
+
+## A service exits as soon as it starts
+
+**Symptom.** The container restarts in a loop. The frontend logs lines starting
+with `[config]`, ending in `refusing to start`, or the indexer logs
+`invalid production environment`.
+
+**Cause.** The environment failed the production startup check. The usual case is
+`NEXT_PUBLIC_NETWORK=mainnet` with Compose's testnet endpoint defaults.
+
+**Fix.** Correct each listed variable; every problem is reported at once. See
+[startup validation](../ENVIRONMENT.md#startup-validation) for the rules.
+
+## API answering 502
+
+**Symptom.** API routes answer `502` with `UPSTREAM_ERROR` or `RPC_UNREACHABLE`.
+
+**Cause.** Horizon or the Soroban RPC node is down, slow or rate-limiting. It does
+not mean the record is missing; that is a `404`.
+
+**Fix.** Look for `"outcome":"error"` in the frontend's
+[upstream request logs](./api-reference.md#upstream-request-logs) to see which
+upstream and operation fail, then check that endpoint or switch to another.
 
 ## Postgres connection refused
 
@@ -51,11 +76,16 @@ several indexers behind one egress IP, can exceed the node's budget.
 
 - Point `SOROBAN_RPC_URL` at your own Soroban RPC node, or a provider plan with
   a higher limit.
-- Increase `POLL_INTERVAL_MS` so the indexer polls less often (the default is
-  `5000` ms). The indexer already retries with exponential backoff and jitter
+- Increase `INDEXER_POLL_INTERVAL_MS` so the indexer polls less often when caught
+  up (the default is `6000` ms). The indexer already retries with exponential backoff and jitter
   (1 s doubling to a 60 s cap) and resets once a poll succeeds, so transient
   429s do not lose data — the cursor only advances after a successful page.
 - Run fewer indexer replicas against the same RPC endpoint.
+
+The frontend API answers `503` with `UPSTREAM_BUSY` for the same reason: the RPC
+node or Horizon sent a `Retry-After`, and Prism is waiting it out (5 minutes at
+most). If it happens often, point `NEXT_PUBLIC_SOROBAN_RPC_URL` or
+`NEXT_PUBLIC_HORIZON_URL` at a node with a higher limit.
 
 See [production RPC provider requirements](./mainnet-rpc.md) for sizing a mainnet
 plan.
@@ -105,8 +135,19 @@ already holds the host port.
 
 - **Indexer health:** `curl http://localhost:8080/healthz` — `200` is healthy,
   `503` means the cursor is lagging beyond `HEALTH_MAX_LEDGER_LAG`.
-- **Frontend health:** `curl http://localhost:3000/` should return `200`.
+- **Frontend health:** `curl http://localhost:3000/api/health` returns `200`, the
+  configured `network`, and the status of each component; `503` means one is `down`.
+- **Slow RPC node:** a Soroban RPC request fails after `SOROBAN_RPC_TIMEOUT_MS`
+  (10 s by default) with `timeout of 10000 ms exceeded`. Raise it if your node is
+  healthy but slow.
+- **Frontend liveness:** `curl http://localhost:3000/api/health/live` returns
+  `200` whenever the process is running.
+- **Frontend readiness:** `curl http://localhost:3000/api/health/ready` returns
+  `200` when the RPC node, Horizon and (if configured) Postgres all answer, and
+  `503` with the failing component otherwise.
 - **Logs:** `docker compose logs -f indexer` and
-  `docker compose logs -f frontend`.
+  `docker compose logs -f frontend`. Compose rotates each container's logs at 10 MB
+  and keeps 5 files, so older lines are not available. See
+  [indexer logs and retention](../indexer/README.md#logs-and-retention).
 - **Rate limits:** if the frontend itself is returning `429`, see the
   [API reference rate-limiting section](./api-reference.md#rate-limiting).

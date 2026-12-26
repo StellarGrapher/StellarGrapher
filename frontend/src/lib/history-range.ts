@@ -11,7 +11,8 @@ export interface HistoryRange {
   endTime?: string;
 }
 
-const MAX_LEDGER = 4_294_967_295;
+export const MAX_LEDGER_SEQUENCE = 4_294_967_295;
+export const MAX_LEDGER = MAX_LEDGER_SEQUENCE;
 /** Postgres stores ledgers as int4, so bounds above this are clamped before querying. */
 export const MAX_INDEXED_LEDGER = 2_147_483_647;
 
@@ -50,8 +51,8 @@ export function parseHistoryRange(url: URL): { range?: HistoryRange; error?: str
   for (const name of ["ledgerFrom", "ledgerTo"] as const) {
     const raw = params.get(name);
     if (raw === null) continue;
-    if (!/^\d+$/.test(raw) || Number(raw) > MAX_LEDGER) {
-      return { error: `${name} must be a ledger sequence between 0 and ${MAX_LEDGER}` };
+    if (!/^\d+$/.test(raw) || Number(raw) > MAX_LEDGER_SEQUENCE) {
+      return { error: `${name} must be a ledger sequence between 0 and ${MAX_LEDGER_SEQUENCE}` };
     }
     range[name] = Number(raw);
   }
