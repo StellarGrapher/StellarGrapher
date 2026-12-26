@@ -81,12 +81,14 @@ interface Operation {
   errors?: Record<number, string>;
   /** Statuses whose body may be the older `{ "error": "message" }` shape. */
   legacy?: number[];
+  /** Routes that skip the rate limiter don't answer 429. */
+  unlimited?: boolean;
 }
 
 function operation(op: Operation) {
   const errors: Record<number, string> = {
     ...op.errors,
-    429: "`RATE_LIMITED`",
+    ...(op.unlimited ? {} : { 429: "`RATE_LIMITED`" }),
     500: "`INTERNAL_ERROR`",
   };
   const ok = jsonResponse("Success", op.ok);
@@ -118,7 +120,31 @@ const get = (op: Operation) => ({ get: operation(op) });
 const badId = "Invalid contract ID format";
 const csv = { "text/csv": { schema: string } };
 
+const healthOperation = operation({
+  operationId: "getHealth",
+  tag: "Meta",
+  summary: "Status of the RPC, Horizon and database components",
+  description:
+    "Reused for 5 seconds. A component that fails or takes over 3 seconds is `down`. The endpoint isn't rate-limited.",
+  ok: ref("HealthReport"),
+  unlimited: true,
+});
+healthOperation.responses["503"] = jsonResponse(
+  "At least one component is `down`; same body as the 200.",
+  ref("HealthReport")
+);
+
 const paths = {
+  "/api/health": { get: healthOperation },
+  "/api/stats/network": get({
+    operationId: "getNetworkStats",
+    tag: "Network",
+    summary: "Throughput, ledger close time and active contracts",
+    description:
+      "`tps` and `avgLedgerCloseMs` are averaged over the last 20 ledger intervals. `activeContracts` counts contracts invoked or emitting events in the last 17,280 ledgers (about 24 hours), as seen by the indexer, and is `null` without one.",
+    ok: ref("NetworkStats"),
+    errors: { 502: "`UPSTREAM_ERROR`" },
+  }),
   "/api/ledger/{seq}": get({
     operationId: "getLedger",
     tag: "Ledgers",
@@ -262,6 +288,20 @@ const paths = {
     ok: string,
     okType: "text/event-stream",
     errors: { 400: "`INVALID_PARAMETER`", 503: "`INDEXER_NOT_CONFIGURED`" },
+  }),
+  "/api/contract/{id}/storage/keys": get({
+    operationId: "listContractStorageKeys",
+    tag: "Contracts",
+    summary: "Live storage keys the indexer has observed",
+    description:
+      "Ordered by durability, then key. Requires the indexer; without one the 503 body is `{ \"error\": \"indexer required\" }`.",
+    parameters: [contractId, ...pageParams(50)],
+    ok: object({ keys: array(ref("StorageKey")), nextCursor }),
+    errors: {
+      400: "`INVALID_PARAMETER` (bad contract ID) or `INVALID_CURSOR`",
+      503: "No indexer configured",
+    },
+    legacy: [503],
   }),
   "/api/contract/{id}/invocations": get({
     operationId: "listContractInvocations",
@@ -441,6 +481,25 @@ const schemas: Record<string, Schema> = {
     key: string,
     value: string,
     durability: oneOfStrings("persistent", "temporary", "instance"),
+  }),
+  StorageKey: object({
+    key: string,
+    durability: oneOfStrings("persistent", "temporary", "instance"),
+    ledger: integer,
+  }),
+  NetworkStats: object({
+    tps: number,
+    avgLedgerCloseMs: number,
+    activeContracts: nullable(integer),
+    latestLedger: integer,
+  }),
+  HealthReport: object({
+    status: oneOfStrings("ok", "degraded"),
+    components: object({
+      rpc: oneOfStrings("ok", "down", "not_configured"),
+      horizon: oneOfStrings("ok", "down", "not_configured"),
+      db: oneOfStrings("ok", "down", "not_configured"),
+    }),
   }),
   Contract: object(
     {
