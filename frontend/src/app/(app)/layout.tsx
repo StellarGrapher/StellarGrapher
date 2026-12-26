@@ -8,6 +8,7 @@ import ConfigWarning from "@/components/ConfigWarning";
 import Footer from "@/components/Footer";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import KeyboardShortcutsProvider from "@/components/KeyboardShortcutsProvider";
+import NetworkTitleSync from "@/components/NetworkTitleSync";
 
 export const metadata: Metadata = {
   metadataBase: new URL(config.siteUrl),
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ConfigWarning />
         <Navbar />
         <KeyboardShortcutsProvider />
+        <NetworkTitleSync />
         <main className="min-h-screen max-w-7xl mx-auto px-4 py-8">
           {children}
         </main>

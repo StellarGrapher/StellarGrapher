@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { Registry, Counter, Gauge, collectDefaultMetrics } from "prom-client";
 import type { Prisma } from "@prisma/client";
 import { prisma, findCursor, seedCursor, setCursor, startPoolMonitor, type Db } from "./db.js";
+import { requireValidProductionEnv } from "./env.js";
 import { log } from "./logger.js";
 import {
   contractCreatedEvent,
@@ -67,7 +68,10 @@ export function parseContractIds(raw: string | undefined): Set<string> | null {
   return new Set(ids);
 }
 
+requireValidProductionEnv();
+
 const RPC_URL = requireEnv("SOROBAN_RPC_URL", "https://soroban-testnet.stellar.org");
+const RPC_TIMEOUT_MS = requirePositiveInt("SOROBAN_RPC_TIMEOUT_MS", 10_000);
 const RPC_FAILOVER_THRESHOLD = requirePositiveInt("SOROBAN_RPC_FAILOVER_THRESHOLD", 3);
 const POLL_INTERVAL_MS = requirePositiveInt("INDEXER_POLL_INTERVAL_MS", 6000);
 const HEALTH_PORT = requirePositiveInt("HEALTH_PORT", 8080);
@@ -187,18 +191,32 @@ export function parseRpcUrls(raw: string | undefined, primary: string): string[]
 export const RPC_URLS = parseRpcUrls(process.env.SOROBAN_RPC_URLS, RPC_URL);
 
 /**
+ * An RPC client whose requests fail after `timeoutMs`. The SDK declares a
+ * `timeout` option on `rpc.Server` but its constructor ignores it, so the limit
+ * is set on the HTTP client every call goes through. Without it a hung endpoint
+ * would stall polling and never count as a failure for RpcFailover.
+ */
+export function createRpcServer(url: string, timeoutMs: number = RPC_TIMEOUT_MS): rpc.Server {
+  const rpcServer = new rpc.Server(url);
+  rpcServer.httpClient.defaults.timeout = timeoutMs;
+  return rpcServer;
+}
+
+/**
  * Rotates through RPC endpoints after `threshold` consecutive failures and
  * returns to the primary as soon as it answers again.
  */
 export class RpcFailover {
   private index = 0;
   private failures = 0;
+  private readonly servers: rpc.Server[];
 
   constructor(
     readonly urls: string[],
     private readonly threshold: number = RPC_FAILOVER_THRESHOLD
   ) {
     if (urls.length === 0) throw new Error("at least one RPC URL is required");
+    this.servers = urls.map((url) => createRpcServer(url));
   }
 
   get activeUrl(): string {
@@ -208,10 +226,6 @@ export class RpcFailover {
   get activeServer(): rpc.Server {
     return this.servers[this.index];
   }
-
-  private readonly servers = this.urls.map(
-    (url) => new rpc.Server(url, { timeout: 10_000 })
-  );
 
   /** Record a successful call: reset the failure count and prefer the primary again. */
   recordSuccess(): void {

@@ -29,6 +29,13 @@ describe("OpenAPI spec", () => {
     expect(result).toMatchObject({ valid: true });
   });
 
+  it("finds the implemented routes, including the ones without a catch-all", () => {
+    // Guards against the route scan silently matching nothing.
+    const implemented = implementedOperations();
+    expect(implemented).toEqual(expect.arrayContaining(["get /api/health", "get /api/stats/network"]));
+    expect(implemented.some((op) => op.includes("[..."))).toBe(false);
+  });
+
   it("documents exactly the implemented routes", () => {
     const documented = Object.entries(openApiSpec.paths)
       .flatMap(([url, item]) => Object.keys(item).map((method) => `${method} ${url}`))

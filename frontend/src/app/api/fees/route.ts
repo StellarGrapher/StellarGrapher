@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/api-route";
 import { getRecentFees } from "@/lib/horizon";
 import { rateLimitRequest } from "@/lib/rate-limit";
+import { apiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,6 @@ export const GET = apiRoute(async (req: Request) => {
   try {
     return NextResponse.json(await getRecentFees());
   } catch {
-    return NextResponse.json({ error: "Couldn't load recent fees" }, { status: 502 });
+    return apiError(502, "UPSTREAM_ERROR", "Couldn't load recent fees");
   }
 });
