@@ -107,6 +107,8 @@ already holds the host port.
   `503` means the cursor is lagging beyond `HEALTH_MAX_LEDGER_LAG`.
 - **Frontend health:** `curl http://localhost:3000/` should return `200`.
 - **Logs:** `docker compose logs -f indexer` and
-  `docker compose logs -f frontend`.
+  `docker compose logs -f frontend`. Compose rotates each container's logs at 10 MB
+  and keeps 5 files, so older lines are not available. See
+  [indexer logs and retention](../indexer/README.md#logs-and-retention).
 - **Rate limits:** if the frontend itself is returning `429`, see the
   [API reference rate-limiting section](./api-reference.md#rate-limiting).

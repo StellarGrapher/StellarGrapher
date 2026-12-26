@@ -11,6 +11,9 @@ Unreleased changes live on `main` until a tagged release is cut.
 
 ## [Unreleased]
 
+### Added
+- Docker Compose rotates the indexer's and frontend's container logs at 10 MB, keeping 5 files; the indexer README documents log retention and `LOG_LEVEL` (#322)
+
 ### Changed
 - `/api/contract/[id]/simulate` is limited to 5 requests per minute, down from 10 (#58)
 - **Breaking:** `/api/contract/[id]/wasm` returns the raw `application/wasm` bytecode; the former JSON moved to `?format=json` (#41)

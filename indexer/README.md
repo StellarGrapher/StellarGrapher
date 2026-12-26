@@ -58,6 +58,7 @@ docker compose up
 | `ADMIN_TOKEN`        | *(unset — admin API disabled)*       | Bearer token required by `POST /admin/reindex` |
 | `INDEXER_RETENTION_DAYS` | *(unset — unlimited)*             | Days of events and invocations to keep. A daily task deletes older rows; contracts are never pruned |
 | `SLOW_QUERY_MS`      | `500`                                | Log queries slower than this many milliseconds (params redacted) |
+| `LOG_LEVEL`          | `info`                               | Lowest level written: `debug`, `info`, `warn` or `error`. Unrecognised values fall back to `info` |
 
 ## Rolling Back a Migration
 
@@ -378,6 +379,19 @@ It returns `200` when the last poll succeeded and `lag` (`latestLedger - cursor`
 
 Default Node.js process metrics are also exposed.
 The indexer also logs its ledger lag every 60 seconds.
+
+## Logs and Retention
+
+The indexer writes one JSON object per line: `level`, `timestamp`, `service` and `msg`, plus context fields. `warn` and `error` go to stderr; everything else goes to stdout. Set `LOG_LEVEL` to choose the lowest level written.
+
+Two kinds of retention are involved, and they are separate:
+
+- **Log lines** are kept by whatever collects them. With `docker compose up`, Docker's `json-file` driver keeps them under `/var/lib/docker/containers/` and rotates each container's file at `max-size: 10m`, keeping `max-file: 5` files. That caps a container at about 50 MB of logs, and the oldest lines are deleted first. `docker compose logs` only shows what is still on disk. For a longer history, ship stdout to a log aggregator (Loki, CloudWatch or similar) and set its retention there.
+- **Indexed data** is the Postgres database. `INDEXER_RETENTION_DAYS` prunes that data. It does not touch logs.
+
+On a host that does not run the compose file, set up rotation with whatever runs the process (systemd journal limits, a container runtime's log driver, or `logrotate` for redirected output). The indexer does not rotate or delete log files itself.
+
+Logs never contain `ADMIN_TOKEN` or `DATABASE_URL`, and slow-query lines redact their parameters. Logs do include each RPC endpoint URL as configured. If a provider puts an API key in that URL, the key is in the logs, so restrict who can read them and their retention accordingly.
 
 ## Retention Gap
 
