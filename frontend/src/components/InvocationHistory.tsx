@@ -4,6 +4,7 @@ import { shortHash } from "@/lib/format";
 import EmptyState from "@/components/EmptyState";
 import RelativeTime from "@/components/RelativeTime";
 import Term from "@/components/Term";
+import { handleListArrowKeys } from "@/lib/list-keyboard-nav";
 
 const INVOKE_DOCS_URL =
   "https://developers.stellar.org/docs/build/guides/transactions/invoke-contract-tx-sdk";
@@ -64,12 +65,13 @@ export default function InvocationHistory({ items, derivedFromEvents, filterQuer
   return (
     <>
       {notice}
-      <div className="space-y-2">
+      <div className="space-y-2" onKeyDown={handleListArrowKeys}>
         {items.map((item) => (
           <Link
             key={item.txHash}
             href={`/tx/${item.txHash}`}
-            className="flex items-center justify-between gap-3 rounded-lg border border-prism-border bg-prism-surface p-3 hover:border-prism-accent transition text-sm"
+            data-nav-item=""
+            className="flex items-center justify-between gap-3 rounded-lg border border-prism-border bg-prism-surface p-3 hover:border-prism-accent transition text-sm outline-none focus-visible:ring-2 focus-visible:ring-prism-accent"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span
