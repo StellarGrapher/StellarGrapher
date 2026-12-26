@@ -5,9 +5,14 @@ import { rateLimitRequest } from "@/lib/rate-limit";
 import { readCappedBody } from "@/lib/request-body";
 import { isValidContractId } from "@/lib/route-params";
 import type { ContractTypeDef } from "@/types";
+<<<<<<< HEAD
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+=======
 import { apiError, redactProviderError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { UpstreamBusyError } from "@/lib/upstream-retry";
+>>>>>>> origin/main
 
 export const dynamic = "force-dynamic";
 
@@ -70,10 +75,14 @@ function extractGasEstimate(result: unknown): GasEstimate | null {
 }
 
 export const POST = apiRoute(async (req: Request, { params }: Params) => {
+<<<<<<< HEAD
+  const limited = rateLimitRequest(req, { scope: "contract-simulate", max: 10 });
+=======
   const limited = rateLimitRequest(req, {
     scope: "contract-simulate",
     max: MAX_SIMULATIONS_PER_MINUTE,
   });
+>>>>>>> origin/main
   if (limited) return limited;
 
   if (!isValidContractId(params.id)) {
@@ -119,8 +128,12 @@ export const POST = apiRoute(async (req: Request, { params }: Params) => {
     const gas = extractGasEstimate(result);
     return NextResponse.json(gas ? { ...result, gas } : result);
   } catch (err) {
+<<<<<<< HEAD
+    return apiError(400, "INVALID_ARGUMENTS", err instanceof Error ? err.message : "Invalid arguments");
+=======
     if (err instanceof UpstreamBusyError) return apiError(502, "UPSTREAM_ERROR", err.message);
     return apiError(400, "INVALID_ARGUMENTS", redactProviderError(err));
+>>>>>>> origin/main
   }
 });
 

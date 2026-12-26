@@ -2,10 +2,15 @@ import { NextResponse } from "next/server";
 import { getContractInfo, getContractWasmInfo, isRpcUnreachableError } from "@/lib/soroban";
 import { getIndexedGaps } from "@/lib/indexed-db";
 import { rateLimitRequest } from "@/lib/rate-limit";
+<<<<<<< HEAD
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+=======
 import { isValidContractId } from "@/lib/route-params";
 import { apiError, safeProviderUrl } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { cacheHeaders, ledgerEtag, notModified } from "@/lib/http-cache";
+>>>>>>> origin/main
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +129,11 @@ function extractExpirationLedger(entry: unknown): number | null {
 /** Pointers that help a self-hoster work out why a lookup failed. */
 function errorDetails() {
   return {
+<<<<<<< HEAD
+    rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ?? null,
+=======
     rpcUrl: safeProviderUrl(process.env.NEXT_PUBLIC_SOROBAN_RPC_URL),
+>>>>>>> origin/main
     docsUrl: "https://github.com/prism-explorer/prism#self-hosting",
   };
 }

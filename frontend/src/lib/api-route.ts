@@ -1,5 +1,7 @@
 import { apiError } from "./api-error";
 import { compressResponse } from "./compression";
+<<<<<<< HEAD
+=======
 import { logger } from "./logger";
 import { trackUpstreamRetry } from "./upstream-retry";
 
@@ -20,18 +22,37 @@ function upstreamBusyResponse(failure: Response, retryAfter: number): Response {
     headers: { ...headers, "Retry-After": String(retryAfter) },
   });
 }
+>>>>>>> origin/main
 
 /**
  * Wrap a route handler so that anything it throws becomes a structured 500, and
  * large responses are compressed. `decorate` adds route-specific headers (CORS)
+<<<<<<< HEAD
+ * to the 500, which the handler never got the chance to do itself.
+=======
  * to the 500, which the handler never got the chance to do itself. A failure
  * caused by an upstream's `Retry-After` becomes a 503 with the same header.
+>>>>>>> origin/main
  */
 export function apiRoute<Rest extends unknown[]>(
   handler: (req: Request, ...rest: Rest) => Promise<Response>,
   decorate?: (req: Request, res: ReturnType<typeof apiError>) => Response
 ) {
   return async (req: Request, ...rest: Rest): Promise<Response> => {
+<<<<<<< HEAD
+    let res: Response;
+    try {
+      res = await handler(req, ...rest);
+    } catch (err) {
+      console.error(`[api] unhandled error for ${new URL(req.url).pathname}`, err);
+      const failure = apiError(500, "INTERNAL_ERROR", "Internal server error");
+      res = decorate ? decorate(req, failure) : failure;
+    }
+    return compressResponse(req, res);
+  };
+}
+
+=======
     const { result: res, retryAfter } = await trackUpstreamRetry(async () => {
       try {
         return await handler(req, ...rest);
@@ -77,6 +98,7 @@ export function abortable<T>(request: Request, operation: Promise<T>): Promise<T
   });
 }
 
+>>>>>>> origin/main
 /** A handler for the methods a route doesn't support; `allow` lists the ones it does. */
 export function methodNotAllowed(allow: string) {
   return async () =>

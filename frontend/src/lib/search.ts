@@ -1,3 +1,7 @@
+<<<<<<< HEAD
+export type SearchKind = "transaction" | "contract" | "account" | "ledger" | "text";
+
+=======
 import type { ContractEvent } from "@/types";
 
 export type SearchKind = "transaction" | "contract" | "account" | "ledger" | "text";
@@ -5,6 +9,7 @@ export type SearchKind = "transaction" | "contract" | "account" | "ledger" | "te
 /** Longest trimmed `q` the search API and /search page accept. Longer terms are rejected, never searched. */
 export const MAX_SEARCH_QUERY_LENGTH = 200;
 
+>>>>>>> origin/main
 /**
  * What a trimmed, non-empty search query looks like.
  *
@@ -43,6 +48,8 @@ export function resolveSearchRoute(raw: string): string | null {
     default:
       return `/search?q=${encodeURIComponent(q)}`;
   }
+<<<<<<< HEAD
+=======
 }
 
 export type SearchCategory = "contracts" | "transactions" | "accounts" | "ledgers";
@@ -128,4 +135,5 @@ export function emptySearchGuidance(
       : `Try searching for one of the following ${scope}:`,
     entityTypes: SEARCHABLE_ENTITY_TYPES,
   };
+>>>>>>> origin/main
 }

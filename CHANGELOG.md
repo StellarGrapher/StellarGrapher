@@ -11,7 +11,15 @@ Unreleased changes live on `main` until a tagged release is cut.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** every API error is now `{ error: { code, message, details? } }`; the former top-level `error` string, `code`, `rpcUrl` and `docsUrl` fields moved into it (#51)
+
 ### Added
+<<<<<<< HEAD
+- `/api/contract/[id]/abi` returns the parsed contract spec (#52)
+- `/api/search` returns categorised hits across contracts, transactions, accounts and ledgers (#50)
+- API responses over 1 KB are compressed with Brotli or gzip (#49)
+=======
 - The contract event topic filter is stored in the URL (`topic`, `anyTopic=1`), so the "Copy link" button shares a filtered view that keeps `network` (#233)
 
 ### Changed
@@ -69,6 +77,7 @@ Unreleased changes live on `main` until a tagged release is cut.
 - `/api/search` returns categorised hits across contracts, transactions, accounts and ledgers (#50)
 - API responses over 1 KB are compressed with Brotli or gzip (#49)
 - Contract views fit 375 px screens, the invoke tool validates arguments inline, contract pages chart WASM section sizes, and contract lists show TTL status badges (#29, #30, #31, #32)
+>>>>>>> origin/main
 - Event log topic filter, a "Recently Viewed" list on the explorer dashboard, and print/PDF export of contract snapshots (#37, #39, #40)
 - Empty-state cards, categorised search suggestions, Soroban term tooltips, and the account sequence number with a copy button (issues #33, #34, #35, #36)
 - Contract pages and APIs gain TTL details, CSV exports, bookmarks, sortable history APIs, invocation argument decoding, keyboard shortcuts, and safer XDR navigation (PRs #172, #171, #158, #157, #156, #155, #154)

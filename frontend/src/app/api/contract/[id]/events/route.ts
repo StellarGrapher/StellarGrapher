@@ -6,7 +6,10 @@ import { parseSortParams, type SortDirection } from "@/lib/sort-params";
 import { EVENT_API_DEFAULT_LIMIT, EVENT_PAGE_SIZE } from "@/lib/contract-lists";
 import { parseEventFilters, filterEventsByTopics } from "@/lib/event-filter";
 import { rateLimitRequest } from "@/lib/rate-limit";
+<<<<<<< HEAD
+=======
 import { isValidContractId } from "@/lib/route-params";
+>>>>>>> origin/main
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
@@ -66,6 +69,22 @@ function csvCell(value: unknown): string {
 const SORT_KEYS = ["ledger", "timestamp", "topic"] as const;
 type SortKey = (typeof SORT_KEYS)[number];
 
+<<<<<<< HEAD
+function isSortKey(value: string): value is SortKey {
+  return SORT_KEYS.some((key) => key === value);
+}
+
+function parseSort(url: URL): { sort: SortKey; dir: SortDir } | null {
+  const rawSort = url.searchParams.get("sort");
+  const rawDir = url.searchParams.get("dir");
+  if (rawSort === null && rawDir === null) return null;
+  if (!rawSort || !isSortKey(rawSort)) return null;
+  if (rawDir !== null && rawDir !== "asc" && rawDir !== "desc") return null;
+  return { sort: rawSort, dir: rawDir ?? "desc" };
+}
+
+=======
+>>>>>>> origin/main
 export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
 
@@ -122,9 +141,18 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
+<<<<<<< HEAD
+  const sort = parseSort(url);
+  if (url.searchParams.has("sort") && !sort) {
+    return apiError(400, "INVALID_SORT", "Invalid sort", { headers: cors });
+  }
+  if (url.searchParams.has("dir") && !sort) {
+    return apiError(400, "INVALID_SORT", "Invalid sort direction", { headers: cors });
+=======
   const { sort, error: sortError } = parseSortParams(url, SORT_KEYS);
   if (sortError) {
     return apiError(400, "INVALID_SORT", sortError, { headers: cors });
+>>>>>>> origin/main
   }
 
   const { filters, error: filterError } = parseEventFilters(url);

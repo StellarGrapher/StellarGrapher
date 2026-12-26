@@ -8,7 +8,10 @@ import {
 } from "@/lib/soroban";
 import { matchesEtag, wasmEtag } from "@/lib/http-cache";
 import { rateLimitRequest } from "@/lib/rate-limit";
+<<<<<<< HEAD
+=======
 import { isValidContractId } from "@/lib/route-params";
+>>>>>>> origin/main
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
@@ -18,10 +21,13 @@ const CACHE_CONTROL = "public, max-age=3600, immutable";
 
 interface Params { params: { id: string } }
 
+<<<<<<< HEAD
+=======
 /**
  * Download a contract's raw WASM bytecode. `?format=json` returns its size and
  * parsed spec instead.
  */
+>>>>>>> origin/main
 export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const limited = rateLimitRequest(req, { scope: "contract-wasm" });
   if (limited) return limited;
@@ -59,6 +65,9 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (!wasm) {
     return apiError(502, "UPSTREAM_ERROR", "Could not fetch WASM bytecode");
   }
+<<<<<<< HEAD
+  return NextResponse.json(wasm);
+=======
   return NextResponse.json(wasm, { headers: etag ? cacheHeaders(etag, ageSeconds) : undefined });
 =======
 >>>>>>> origin/main
@@ -96,6 +105,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
       ...headers,
     },
   });
+>>>>>>> origin/main
 });
 
 export const { POST, PUT, PATCH, DELETE } = {
