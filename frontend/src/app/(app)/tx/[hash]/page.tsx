@@ -85,6 +85,7 @@ export default async function TxPage({ params }: Props) {
       </div>
 
       <div className="rounded-xl border border-prism-border bg-prism-surface p-6 space-y-4">
+        <DetailRow label="Network" value={config.network} />
         <DetailRow label="Status" value={tx.successful ? "✓ Success" : "✗ Failed"} />
         <DetailRow label="Ledger" value={String(tx.ledger)} />
         <DetailRow label="Timestamp" value={formatDate(tx.createdAt)} />
