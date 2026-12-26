@@ -77,7 +77,8 @@ export default function InvocationHistory({ items, derivedFromEvents, filterQuer
                   item.successful ? "bg-prism-green/20 text-prism-green" : "bg-prism-red/20 text-prism-red"
                 }`}
               >
-                {item.successful ? "ok" : "fail"}
+                <span aria-hidden="true">{item.successful ? "ok" : "fail"}</span>
+                <span className="sr-only">{item.successful ? "Succeeded" : "Failed"}</span>
               </span>
               <span className="min-w-0 font-mono text-prism-accent truncate">{item.functionName ?? "(unknown fn)"}</span>
               <span className="text-prism-muted font-mono text-xs truncate hidden sm:inline">
