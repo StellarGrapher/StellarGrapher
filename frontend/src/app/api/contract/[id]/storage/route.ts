@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { lookupStorageEntry, parseStorageKeyInput, type StorageKeyKind } from "@/lib/soroban";
 import { rateLimitRequest } from "@/lib/rate-limit";
+<<<<<<< HEAD
+import { apiError } from "@/lib/api-error";
+=======
 import { isValidContractId } from "@/lib/route-params";
 import { apiError, redactProviderError } from "@/lib/api-error";
+>>>>>>> origin/main
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +43,11 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     }
     return NextResponse.json(entry);
   } catch (err) {
+<<<<<<< HEAD
+    return apiError(400, "INVALID_STORAGE_KEY", err instanceof Error ? err.message : "Invalid key");
+=======
     return apiError(400, "INVALID_STORAGE_KEY", redactProviderError(err));
+>>>>>>> origin/main
   }
 });
 

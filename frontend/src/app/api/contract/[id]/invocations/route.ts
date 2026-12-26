@@ -136,6 +136,22 @@ function csvCell(value: unknown): string {
 
 const SORT_KEYS = ["ledger", "timestamp", "function"] as const;
 
+<<<<<<< HEAD
+function isSortField(value: string): value is SortField {
+  return SORTABLE_FIELDS.some((field) => field === value);
+}
+
+function parseSort(url: URL): { field: SortField; direction: SortDirection } | null {
+  const field = url.searchParams.get("sort");
+  const direction = url.searchParams.get("dir");
+  if (field === null && direction === null) return null;
+  if (!field || !isSortField(field)) return null;
+  if (direction !== null && direction !== "asc" && direction !== "desc") return null;
+  return { field, direction: direction ?? "desc" };
+}
+
+=======
+>>>>>>> origin/main
 export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
 
@@ -200,11 +216,22 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
+<<<<<<< HEAD
+  const sort = parseSort(url);
+  if (url.searchParams.has("sort") && !sort) {
+    return apiError(400, "INVALID_SORT", "Invalid sort", { headers: cors });
+  }
+  if (url.searchParams.has("dir") && !sort) {
+    return apiError(400, "INVALID_SORT", "Invalid sort direction", { headers: cors });
+  }
+  const { items, nextCursor } = await getInvocationHistoryPage(params.id, request);
+=======
   const { sort, error: sortError } = parseSortParams(url, SORT_KEYS);
   if (sortError) {
     return apiError(400, "INVALID_SORT", sortError, { headers: cors });
   }
   const { items, nextCursor } = await getInvocationHistoryPage(params.id, { ...request, range });
+>>>>>>> origin/main
 
   const sorted = sort
     ? [...items].sort((a, b) => {

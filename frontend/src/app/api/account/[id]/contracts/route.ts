@@ -22,6 +22,11 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
 
   const request = parsePageRequest(new URL(req.url), ACCOUNT_CONTRACT_PAGE_SIZE);
   if (!request) return apiError(400, "INVALID_CURSOR", "Invalid cursor");
+<<<<<<< HEAD
+
+  const { items, nextCursor } = await getIndexedAccountContracts(params.id, request);
+  return NextResponse.json({ contracts: items, nextCursor });
+=======
 
   if (!isIndexerConfigured()) {
     return apiError(503, "INDEXER_NOT_CONFIGURED", "Listing deployed contracts requires the indexer");
@@ -42,6 +47,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     deployedAt: c.createdAt,
   }));
   return NextResponse.json({ contracts, nextCursor });
+>>>>>>> origin/main
 });
 
 export const { POST, PUT, PATCH, DELETE } = {

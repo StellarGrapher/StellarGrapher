@@ -1,4 +1,12 @@
 import { NextResponse } from "next/server";
+<<<<<<< HEAD
+import { getAccount, getLedger, getTransaction, HorizonError } from "@/lib/horizon";
+import { getContractInfo, isRpcUnreachableError, searchEvents } from "@/lib/soroban";
+import { classifySearchQuery } from "@/lib/search";
+import { rateLimitRequest } from "@/lib/rate-limit";
+import { apiError } from "@/lib/api-error";
+import { apiRoute, methodNotAllowed } from "@/lib/api-route";
+=======
 import { getAccount, getLedger, getTransaction, HorizonError, isNoRecord } from "@/lib/horizon";
 import { getContractInfo, isRpcUnreachableError, RpcError, searchEvents } from "@/lib/soroban";
 import { classifySearchQuery, groupSearchHits, searchHitsFromEvents } from "@/lib/search";
@@ -6,11 +14,16 @@ import { rateLimitRequest } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import { apiRoute, methodNotAllowed } from "@/lib/api-route";
 import { MAX_LEDGER_SEQUENCE } from "@/lib/history-range";
+>>>>>>> origin/main
 
 export const dynamic = "force-dynamic";
 
 const MAX_QUERY_LENGTH = 200;
+<<<<<<< HEAD
+const MAX_LEDGER_SEQUENCE = 4_294_967_295;
+=======
 const EVENT_SAMPLE = 20;
+>>>>>>> origin/main
 
 interface SearchHit {
   id: string;
@@ -25,12 +38,22 @@ interface SearchResults {
   ledgers: SearchHit[];
 }
 
+<<<<<<< HEAD
+/** Horizon's ways of saying "no such record": malformed, missing, or pruned from history. */
+const NO_RECORD_STATUSES = [400, 404, 410];
+
+=======
+>>>>>>> origin/main
 /** The record, or null when Horizon says there is none. Outages still throw. */
 async function findRecord<T>(lookup: Promise<T>): Promise<T | null> {
   try {
     return await lookup;
   } catch (err) {
+<<<<<<< HEAD
+    if (err instanceof HorizonError && NO_RECORD_STATUSES.includes(err.status)) return null;
+=======
     if (isNoRecord(err)) return null;
+>>>>>>> origin/main
     throw err;
   }
 }
@@ -73,7 +96,11 @@ async function search(query: string): Promise<SearchResults> {
     }
     case "text": {
       // Matches in indexed event data; empty when no indexer is configured.
+<<<<<<< HEAD
+      const events = await searchEvents(query);
+=======
       const events = await searchEvents(query, EVENT_SAMPLE);
+>>>>>>> origin/main
       results.contracts = Array.from(new Set(events.map((e) => e.contractId))).map(contractHit);
       results.transactions = Array.from(new Set(events.map((e) => e.txHash))).map(transactionHit);
       break;
@@ -89,8 +116,13 @@ export const GET = apiRoute(async (req: Request) => {
 
   const query = (new URL(req.url).searchParams.get("q") ?? "").trim();
   if (!query) return apiError(400, "MISSING_PARAMETER", "Missing required query param: q");
+<<<<<<< HEAD
+  if (query.length > MAX_QUERY_LENGTH) {
+    return apiError(400, "INVALID_PARAMETER", `q must be at most ${MAX_QUERY_LENGTH} characters`);
+=======
   if (query.length > MAX_SEARCH_QUERY_LENGTH) {
     return apiError(400, "INVALID_PARAMETER", `q must be at most ${MAX_SEARCH_QUERY_LENGTH} characters`);
+>>>>>>> origin/main
   }
 
   try {
@@ -102,9 +134,12 @@ export const GET = apiRoute(async (req: Request) => {
     if (isRpcUnreachableError(err)) {
       return apiError(502, "RPC_UNREACHABLE", "An upstream node is unreachable");
     }
+<<<<<<< HEAD
+=======
     if (err instanceof RpcError) {
       return apiError(502, "UPSTREAM_ERROR", "The Soroban RPC node could not complete the search");
     }
+>>>>>>> origin/main
     throw err;
   }
 });

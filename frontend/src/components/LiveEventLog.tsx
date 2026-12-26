@@ -9,6 +9,8 @@ import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { filterEventsByTopic } from "@/lib/event-filter";
 import type { ContractEvent, ContractEventSpec } from "@/types";
 import { apiErrorMessage } from "@/lib/api-error-message";
+<<<<<<< HEAD
+=======
 
 /** Polling interval while the event stream is unsupported or down. */
 const STREAM_FALLBACK_POLL_MS = 6_000;
@@ -29,6 +31,7 @@ async function fetchEvents(contractId: string, limit: number): Promise<EventsRes
     return { error: "The events API could not be reached." };
   }
 }
+>>>>>>> origin/main
 
 interface Props {
   contractId: string;
@@ -133,6 +136,16 @@ export default function LiveEventLog({
 
   // Events are streamed from the indexer, and polled whenever no stream is open.
   useEffect(() => {
+<<<<<<< HEAD
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/contract/${contractId}/events`);
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          setError(apiErrorMessage(data) ?? "The RPC node rejected the request.");
+          return;
+        }
+=======
     let source: EventSource | undefined;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -163,6 +176,7 @@ export default function LiveEventLog({
       };
       stream.addEventListener("events", (message) => {
         const data = JSON.parse((message as MessageEvent<string>).data);
+>>>>>>> origin/main
         setEvents(data.events);
         setNextCursor(data.nextCursor ?? null);
         setError(null);
