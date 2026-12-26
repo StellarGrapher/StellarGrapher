@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getContractEventsPage } from "@/lib/soroban";
 import { parsePageRequest } from "@/lib/history-cursor";
 import { parseHistoryRange } from "@/lib/history-range";
+import { parseSortParams, type SortDirection } from "@/lib/sort-params";
 import { EVENT_API_DEFAULT_LIMIT, EVENT_PAGE_SIZE } from "@/lib/contract-lists";
 import { rateLimitRequest } from "@/lib/rate-limit";
 import { isValidContractId } from "@/lib/route-params";
@@ -63,20 +64,6 @@ function csvCell(value: unknown): string {
 
 const SORT_KEYS = ["ledger", "timestamp", "topic"] as const;
 type SortKey = (typeof SORT_KEYS)[number];
-type SortDir = "asc" | "desc";
-
-function isSortKey(value: string): value is SortKey {
-  return SORT_KEYS.some((key) => key === value);
-}
-
-function parseSort(url: URL): { sort: SortKey; dir: SortDir } | null {
-  const rawSort = url.searchParams.get("sort");
-  const rawDir = url.searchParams.get("dir");
-  if (rawSort === null && rawDir === null) return null;
-  if (!rawSort || !isSortKey(rawSort)) return null;
-  if (rawDir !== null && rawDir !== "asc" && rawDir !== "desc") return null;
-  return { sort: rawSort, dir: rawDir ?? "desc" };
-}
 
 export const GET = apiRoute(async (req: Request, { params }: Params) => {
   const cors = corsHeaders(req);
@@ -88,7 +75,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   }
 
   if (!isValidContractId(params.id)) {
-    return NextResponse.json({ error: "Invalid contract ID format" }, { status: 400, headers: cors });
+    return apiError(400, "INVALID_PARAMETER", "Invalid contract ID format", { headers: cors });
   }
 
   const url = new URL(req.url);
@@ -134,12 +121,9 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
     return apiError(400, "INVALID_CURSOR", "Invalid cursor", { headers: cors });
   }
 
-  const sort = parseSort(url);
-  if (url.searchParams.has("sort") && !sort) {
-    return apiError(400, "INVALID_SORT", "Invalid sort", { headers: cors });
-  }
-  if (url.searchParams.has("dir") && !sort) {
-    return apiError(400, "INVALID_SORT", "Invalid sort direction", { headers: cors });
+  const { sort, error: sortError } = parseSortParams(url, SORT_KEYS);
+  if (sortError) {
+    return apiError(400, "INVALID_SORT", sortError, { headers: cors });
   }
 
   const { items, nextCursor, error } = await getContractEventsPage(params.id, { ...request, range });
@@ -147,7 +131,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   if (error) {
     return apiError(502, "UPSTREAM_ERROR", error, { headers: cors });
   }
-  const events = sort ? sortEvents(items, sort.sort, sort.dir) : items;
+  const events = sort ? sortEvents(items, sort.key, sort.dir) : items;
   return NextResponse.json({ events, nextCursor, error: null }, { headers: cors });
 }, (req, res) => {
   for (const [key, value] of Object.entries(corsHeaders(req))) res.headers.set(key, value);
@@ -164,7 +148,7 @@ export const { POST, PUT, PATCH, DELETE } = {
 function sortEvents(
   items: Awaited<ReturnType<typeof getContractEventsPage>>["items"],
   sort: SortKey,
-  dir: SortDir,
+  dir: SortDirection,
 ): typeof items {
   const factor = dir === "asc" ? 1 : -1;
   const value = (item: (typeof items)[number]): number | string => {
@@ -175,7 +159,13 @@ function sortEvents(
   return [...items].sort((a, b) => {
     const av = value(a);
     const bv = value(b);
-    if (typeof av === "number" && typeof bv === "number") return (av - bv) * factor;
-    return String(av).localeCompare(String(bv)) * factor;
+    const primary =
+      typeof av === "number" && typeof bv === "number"
+        ? av - bv
+        : String(av).localeCompare(String(bv));
+    if (primary !== 0) return primary * factor;
+    const ledgerTie = (a.ledger ?? 0) - (b.ledger ?? 0);
+    if (ledgerTie !== 0) return ledgerTie * factor;
+    return (a.id ?? "").localeCompare(b.id ?? "") * factor;
   });
 }
