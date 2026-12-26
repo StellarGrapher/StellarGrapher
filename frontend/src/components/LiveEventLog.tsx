@@ -54,8 +54,15 @@ export default function LiveEventLog({
   const [anyTopic, setAnyTopic] = useState(false);
   const filterKey = `prism:event-filter:${contractId}`;
 
-  // The filter is kept in sessionStorage so it survives moving between views.
+  // A filter in the URL (`topic`, `anyTopic`) wins so a copied link reproduces it.
+  // Otherwise the filter is kept in sessionStorage so it survives moving between views.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("topic") || params.has("anyTopic")) {
+      setTopicQuery(params.get("topic") ?? "");
+      setAnyTopic(params.get("anyTopic") === "1");
+      return;
+    }
     let saved: { query?: unknown; anyTopic?: unknown } | null = null;
     try {
       saved = JSON.parse(window.sessionStorage.getItem(filterKey) ?? "null");
@@ -74,6 +81,16 @@ export default function LiveEventLog({
     } catch {
       // The filter still applies; it just won't persist.
     }
+    // replaceState rather than a router navigation: the list is already on screen,
+    // and re-rendering the page would just make the input flicker. Other params
+    // (such as `network`) are kept so the copied link still names its network.
+    const url = new URL(window.location.href);
+    const trimmed = query.trim();
+    if (trimmed) url.searchParams.set("topic", trimmed);
+    else url.searchParams.delete("topic");
+    if (matchAny) url.searchParams.set("anyTopic", "1");
+    else url.searchParams.delete("anyTopic");
+    window.history.replaceState(null, "", url);
   }
 
   const filtering = topicQuery.trim() !== "";
