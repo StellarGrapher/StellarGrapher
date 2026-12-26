@@ -374,10 +374,55 @@ Match on `code`; the wording of `message` may change.
 | `PAYLOAD_TOO_LARGE`       | 413    | The request body is over the size limit.                       |
 | `RATE_LIMITED`            | 429    | Over the rate limit; `details.retryAfter` is in seconds.       |
 | `INTERNAL_ERROR`          | 500    | Unexpected server failure.                                     |
-| `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer.                              |
 | `INDEXER_NOT_CONFIGURED`  | 501, 503 | The endpoint needs the indexer (`503` from account contracts). |
 | `RPC_UNREACHABLE`         | 502    | The Soroban RPC node couldn't be reached.                      |
 | `UPSTREAM_ERROR`          | 502    | Horizon or the RPC node failed to answer the request.          |
+
+### Representative error responses
+
+Each code above has the same body shape. These examples show what a client
+receives for a few common failures; `message` text is copied from the server and
+may change, so branch on `code` and `status`.
+
+Malformed ledger sequence (`GET /api/ledger/abc`):
+
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{ "error": { "code": "INVALID_LEDGER_SEQUENCE", "message": "Invalid ledger sequence" } }
+```
+
+Well-formed but unknown ledger (`GET /api/ledger/1`):
+
+```http
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+
+{ "error": { "code": "LEDGER_NOT_FOUND", "message": "Ledger not found" } }
+```
+
+Indexer-only endpoint on a deployment without an indexer (`GET /api/account/<id>/contracts`):
+
+```http
+HTTP/1.1 503 Service Unavailable
+Content-Type: application/json
+
+{ "error": { "code": "INDEXER_NOT_CONFIGURED", "message": "Listing deployed contracts requires the indexer" } }
+```
+
+Wrong method (`POST /api/ledger/<seq>`). `Allow` lists the supported methods:
+
+```http
+HTTP/1.1 405 Method Not Allowed
+Allow: GET, OPTIONS
+Content-Type: application/json
+
+{ "error": { "code": "METHOD_NOT_ALLOWED", "message": "Method not allowed. Use GET, OPTIONS." } }
+```
+
+Over the rate limit: see [Rate limiting](#rate-limiting) for the `429` example and
+its `Retry-After` header.
 
 ## Compression
 
