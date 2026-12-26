@@ -67,6 +67,7 @@ DATABASE_URL=postgresql://prism:prism@localhost:5432/prism
 | `HEALTH_PORT`           | no       | `8080`                               | Port for the `GET /healthz` and `GET /metrics` endpoints. |
 | `HEALTH_MAX_LEDGER_LAG` | no       | `60`                                 | `/healthz` returns `503` when the cursor trails the network by more than this many ledgers. |
 | `INDEXER_START_LEDGER`  | no       | *(latest ledger)*                    | First ledger to index on a fresh database. Must fall inside the RPC node's retention window. Ignored once a cursor exists. |
+| `LOG_LEVEL`             | no       | `info`                               | Lowest log level written: `debug`, `info`, `warn` or `error`. See [indexer/README.md](indexer/README.md#logs-and-retention) for log retention and rotation. |
 
 Example `indexer/.env`:
 

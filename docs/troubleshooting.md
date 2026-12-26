@@ -76,8 +76,8 @@ several indexers behind one egress IP, can exceed the node's budget.
 
 - Point `SOROBAN_RPC_URL` at your own Soroban RPC node, or a provider plan with
   a higher limit.
-- Increase `POLL_INTERVAL_MS` so the indexer polls less often (the default is
-  `5000` ms). The indexer already retries with exponential backoff and jitter
+- Increase `INDEXER_POLL_INTERVAL_MS` so the indexer polls less often when caught
+  up (the default is `6000` ms). The indexer already retries with exponential backoff and jitter
   (1 s doubling to a 60 s cap) and resets once a poll succeeds, so transient
   429s do not lose data — the cursor only advances after a successful page.
 - Run fewer indexer replicas against the same RPC endpoint.
@@ -146,6 +146,8 @@ already holds the host port.
   `200` when the RPC node, Horizon and (if configured) Postgres all answer, and
   `503` with the failing component otherwise.
 - **Logs:** `docker compose logs -f indexer` and
-  `docker compose logs -f frontend`.
+  `docker compose logs -f frontend`. Compose rotates each container's logs at 10 MB
+  and keeps 5 files, so older lines are not available. See
+  [indexer logs and retention](../indexer/README.md#logs-and-retention).
 - **Rate limits:** if the frontend itself is returning `429`, see the
   [API reference rate-limiting section](./api-reference.md#rate-limiting).

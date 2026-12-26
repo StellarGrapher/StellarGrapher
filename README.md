@@ -111,6 +111,8 @@ docker compose up
 
 This runs Postgres, the indexer (`indexer/`), and the frontend together — see [Architecture](#architecture) above for what running the indexer actually buys you.
 
+Compose rotates the indexer's and frontend's container logs at 10 MB, keeping 5 files; older lines are gone unless you ship them to a log aggregator. See [indexer logs and retention](./indexer/README.md#logs-and-retention).
+
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
 
 For a public deployment against mainnet, in either mode, follow the [mainnet deployment runbook](./docs/mainnet-deployment.md). In production, both services [validate their environment](./ENVIRONMENT.md#startup-validation) before starting and exit if it is invalid.
