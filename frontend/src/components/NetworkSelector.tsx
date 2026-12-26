@@ -1,5 +1,6 @@
 "use client";
 
+import { useTransition } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { NETWORKS, type StellarNetwork } from "@/lib/config";
 import { DISCARD_INPUT_MESSAGE, hasUnsavedInput } from "@/lib/unsaved-input";
@@ -20,6 +21,7 @@ export function NetworkSelector({ current }: NetworkSelectorProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [pending, startTransition] = useTransition();
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const next = e.target.value as StellarNetwork;
@@ -27,21 +29,39 @@ export function NetworkSelector({ current }: NetworkSelectorProps) {
     if (hasUnsavedInput() && !window.confirm(DISCARD_INPUT_MESSAGE)) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("network", next);
-    router.push(`${pathname}?${params.toString()}`);
+    startTransition(() => {
+      router.push(`${pathname}?${params.toString()}`);
+    });
   }
 
   return (
-    <select
-      aria-label="Select Stellar network"
-      value={current}
-      onChange={handleChange}
-      className="text-xs font-mono bg-transparent border border-prism-border rounded px-1.5 py-0.5 text-prism-muted hover:text-prism-strong focus:outline-none cursor-pointer"
-    >
-      {NETWORKS.map((network) => (
-        <option key={network} value={network}>
-          {network}
-        </option>
-      ))}
-    </select>
+    <span className="inline-flex items-center gap-1.5">
+      <select
+        aria-label="Select Stellar network"
+        aria-busy={pending}
+        value={current}
+        onChange={handleChange}
+        disabled={pending}
+        className="text-xs font-mono bg-transparent border border-prism-border rounded px-1.5 py-0.5 text-prism-muted hover:text-prism-strong focus:outline-none cursor-pointer disabled:cursor-wait disabled:opacity-60"
+      >
+        {NETWORKS.map((network) => (
+          <option key={network} value={network}>
+            {network}
+          </option>
+        ))}
+      </select>
+      {pending && (
+        <span
+          role="status"
+          className="inline-flex items-center gap-1 text-xs font-mono text-prism-muted"
+        >
+          <span
+            aria-hidden="true"
+            className="h-3 w-3 animate-spin rounded-full border-2 border-prism-border border-t-prism-accent"
+          />
+          <span className="sr-only sm:not-sr-only">Switching network…</span>
+        </span>
+      )}
+    </span>
   );
 }
