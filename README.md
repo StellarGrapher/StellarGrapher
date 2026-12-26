@@ -30,6 +30,8 @@ When a developer deploys a Soroban contract, they need to inspect its storage st
 
 ### Ledger & Network
 - Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection)
+- **Refresh** button on the live panels (contract invocations and events, network stats) for an update without waiting for the next poll
+- Auto-refreshing ledger overview (polls every 6 seconds — no streaming connection — and backs off to at most once every 5 minutes while the tab is hidden); the stats page shows when the ledger was last fetched successfully, and keeps that time if a poll fails
 - Network statistics (TPS, ledger close time, active contracts)
 - Search by transaction hash, contract ID, account address, or ledger sequence
 - Copy a public link to the current page that names the selected network (`?network=`). Set `NEXT_PUBLIC_SITE_URL` so it uses your public address. The parameter labels the link; the data shown always comes from the network the deployment is configured for
@@ -71,6 +73,23 @@ The repository is three parts: `frontend/` (the explorer itself), `indexer/` (an
 
 The frontend works standalone against public RPC/Horizon endpoints — no database required. That gets you live chain state but is bounded by the RPC node's retention window (~24h) for events/history, and there's no way to enumerate a contract's storage keys via RPC at all (no such method exists). Running the optional `indexer/` service alongside it removes both limits for data observed since the indexer started: full invocation/event history and genuine storage-key enumeration, not just point lookups. It's forward-only by design — no historical backfill from before it started running.
 
+### API caching and errors
+
+Ledger-bound API responses use `Cache-Control: public, max-age=6` and weak
+`ETag` validators. `/api/stats/network` follows the same policy and supports
+`If-None-Match`; matching validators return `304 Not Modified`. Health and
+structured API error responses use `Cache-Control: no-store`. Structured JSON
+API errors use:
+
+```json
+{ "error": { "code": "LEDGER_NOT_FOUND", "message": "Ledger not found" } }
+```
+
+Routes that require the optional indexer return structured
+`INDEXER_NOT_CONFIGURED` errors when it is unavailable. Standalone routes continue
+to use Horizon/RPC data and do not require Postgres. Internal failures do not
+expose implementation details or stack traces.
+
 ---
 
 ## Self-Hosting
@@ -94,7 +113,9 @@ This runs Postgres, the indexer (`indexer/`), and the frontend together — see 
 
 The Postgres port is published only on `127.0.0.1`. Compose uses `prism` as a local-development-only default for `POSTGRES_PASSWORD`; set a strong value in your environment before starting the stack if you need a different password. Do not use the default for a production deployment.
 
-For a mainnet deployment, see the [production RPC provider requirements](./docs/mainnet-rpc.md). Page titles and social cards name the network set by `NEXT_PUBLIC_NETWORK`.
+For a public deployment against mainnet, in either mode, follow the [mainnet deployment runbook](./docs/mainnet-deployment.md). In production, both services [validate their environment](./ENVIRONMENT.md#startup-validation) before starting and exit if it is invalid.
+After deploying a public instance, work through the [deployment smoke checklist](./docs/deployment-smoke-checklist.md).
+For a mainnet deployment, copy [`.env.production.example`](./.env.production.example) to `.env` and follow the [production example](./ENVIRONMENT.md#production-example). Then see the [production RPC provider requirements](./docs/mainnet-rpc.md). Page titles and social cards name the network set by `NEXT_PUBLIC_NETWORK`.
 
 ### Content-Security-Policy
 
@@ -193,9 +214,24 @@ When `NEXT_PUBLIC_SITE_URL` starts with `https://` and Prism runs in production 
 
 The header is only sent in production and only when the configured site URL is HTTPS, so local development over `http://localhost` is unaffected. If you terminate TLS at a reverse proxy, make sure `NEXT_PUBLIC_SITE_URL` reflects the public `https://` URL so the header is emitted.
 
+### Network selector
+
+The selector in the header writes `?network=<name>` to the URL, and links, search and keyboard shortcuts carry it from page to page. It doesn't switch data sources: a deployment always reads the network set by `NEXT_PUBLIC_NETWORK` and its endpoint URLs. When the selection differs from that network, the header says which network's data is on screen.
+
+### Health probes
+
+| Endpoint | Use it for | Checks |
+| --- | --- | --- |
+| `/api/health/live` | Liveness: restart Prism when it fails | Nothing beyond the process itself |
+| `/api/health/ready` | Readiness: send traffic only while it passes | Soroban RPC, Horizon and, when `DATABASE_URL` is set, Postgres |
+
+Don't use the readiness probe for restarts, because restarting Prism can't fix an upstream outage. The Compose healthcheck uses the liveness probe. `/api/health` still returns the readiness report for existing monitors.
+
 ### Rate limits and reverse proxies
 
-Every `/api/*` route except `/api/health` is rate-limited per client: 30 requests per minute, except `/api/contract/[id]/simulate` at 5 per minute. Each route keeps its own counter, so hitting the limit on one route doesn't block the others. Over the limit, the API returns `429` with a `Retry-After` header (in seconds).
+Every `/api/*` route except `/api/health` and its `live` and `ready` probes is rate-limited per client: 30 requests per minute, except `/api/contract/[id]/simulate` at 5 per minute. Each route keeps its own counter, so hitting the limit on one route doesn't block the others. Over the limit, the API returns `429` with a `Retry-After` header (in seconds).
+
+When Horizon or the Soroban RPC node answers `429` or `503` with its own `Retry-After`, Prism stops calling that upstream until the time is up (at most 5 minutes). API requests that need it meanwhile get `503` with a `Retry-After` header.
 
 **How a client is identified.** Prism has no trusted-proxy setting. It takes the **first (leftmost) entry of the `X-Forwarded-For` header** as the client's address, and uses nothing else, not even the socket address. This has three consequences:
 
@@ -257,8 +293,13 @@ New contributors can follow the [first-PR walkthrough](./docs/onboarding.md).
 | --- | --- |
 | [docs/onboarding.md](./docs/onboarding.md) | First pull request walkthrough (frontend, indexer, contracts). |
 | [docs/api-reference.md](./docs/api-reference.md) | The JSON API and its rate-limiting/back-off model. |
+| [docs/mainnet-deployment.md](./docs/mainnet-deployment.md) | Runbook for deploying, monitoring and rolling back on mainnet. |
 | [docs/mainnet-rpc.md](./docs/mainnet-rpc.md) | What a production mainnet RPC provider must support. |
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Common self-hosting issues and fixes. |
+| [docs/deployment-smoke-checklist.md](./docs/deployment-smoke-checklist.md) | Checks to run after deploying a public instance. |
+| [docs/browser-support.md](./docs/browser-support.md) | Which browsers and versions the explorer supports, and how that is tested. |
+| [docs/data-provenance.md](./docs/data-provenance.md) | Where each explorer view's data comes from, and how fresh it can be. |
+| [docs/partial-outage-guide.md](./docs/partial-outage-guide.md) | Operator steps for finding which dependency is failing during a partial outage. |
 | [ENVIRONMENT.md](./ENVIRONMENT.md) | Every environment variable, with defaults. |
 | [GLOSSARY.md](./GLOSSARY.md) | Soroban and Stellar terms in plain language. |
 | [adr/](./adr/README.md) | Architecture decision records. |

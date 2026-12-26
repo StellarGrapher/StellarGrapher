@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ShortcutsModal from "./ShortcutsModal";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useNetworkHref } from "@/hooks/useNetworkHref";
 
 /**
  * Mounts global keyboard shortcuts for the app.
@@ -18,6 +19,7 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 export default function KeyboardShortcutsProvider() {
   const [modalOpen, setModalOpen] = useState(false);
   const router = useRouter();
+  const networkHref = useNetworkHref();
 
   const openModal = useCallback(() => setModalOpen(true), []);
   const closeModal = useCallback(() => setModalOpen(false), []);
@@ -25,11 +27,11 @@ export default function KeyboardShortcutsProvider() {
   const shortcuts = useMemo(
     () => [
       { keys: "?",   handler: openModal },
-      { keys: "g c", handler: () => router.push("/explorer") },
-      { keys: "g x", handler: () => router.push("/xdr") },
-      { keys: "g d", handler: () => router.push("/docs") },
+      { keys: "g c", handler: () => router.push(networkHref("/explorer")) },
+      { keys: "g x", handler: () => router.push(networkHref("/xdr")) },
+      { keys: "g d", handler: () => router.push(networkHref("/docs")) },
     ],
-    [openModal, router]
+    [openModal, router, networkHref]
   );
 
   useKeyboardShortcuts(shortcuts);

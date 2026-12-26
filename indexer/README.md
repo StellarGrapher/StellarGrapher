@@ -46,8 +46,9 @@ docker compose up
 | Environment Variable | Default                              | Description                          |
 | -------------------- | ------------------------------------ | ------------------------------------ |
 | `DATABASE_URL`       | *(required)*                         | PostgreSQL connection string         |
-| `SOROBAN_RPC_URL`    | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint to poll        |
+| `SOROBAN_RPC_URL`    | `https://soroban-testnet.stellar.org` | Soroban RPC endpoint to poll. No default with `NODE_ENV=production` (see [startup validation](../ENVIRONMENT.md#startup-validation)) |
 | `SOROBAN_RPC_URLS`   | *(unset)*                            | Comma-separated RPC endpoints; the first is the primary and the rest are failover targets. Overrides `SOROBAN_RPC_URL` |
+| `SOROBAN_RPC_TIMEOUT_MS` | `10000`                          | Milliseconds before one RPC request fails. A timeout counts towards the failover threshold |
 | `SOROBAN_RPC_FAILOVER_THRESHOLD` | `3`                    | Consecutive failures before switching to the next RPC endpoint |
 | `INDEXER_POLL_INTERVAL_MS` | `6000`                         | Milliseconds between poll cycles; must be a positive integer |
 | `HEALTH_PORT`        | `8080`                               | Port for the `GET /healthz` endpoint |

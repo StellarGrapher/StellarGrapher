@@ -20,11 +20,7 @@ export const GET = apiRoute(async (req: Request, { params }: Params) => {
   }
 
   if (!isIndexerConfigured()) {
-    return apiError(
-      503,
-      "INDEXER_NOT_CONFIGURED",
-      "Listing storage keys requires the indexer"
-    );
+    return apiError(503, "INDEXER_NOT_CONFIGURED", "Listing storage keys requires the indexer");
   }
 
   const request = parsePageRequest(new URL(req.url), STORAGE_KEY_PAGE_SIZE);
