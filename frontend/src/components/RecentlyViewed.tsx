@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./NetworkLink";
 import { useEffect, useState } from "react";
 import { shortHash, timeAgo } from "@/lib/format";
 import TtlStatusBadge from "@/components/TtlStatusBadge";
