@@ -11,8 +11,8 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { basename, fileURLToPath } from "node:url";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { basename, resolve } from "node:path";
 
 const EXAMPLE_FILE = /(^|\/)\.env\.example$/;
 const COMPOSE_FILE = /(^|\/)docker-compose[^/]*\.ya?ml$/;
