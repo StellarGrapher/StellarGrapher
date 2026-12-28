@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "node init && tsx watch src/index.ts",
+    "backfill": "tsx src/backfill.ts",
     "build": "node init && tsc",
     "start": "node init && node dist/index.js",
     "lint": "eslint src",

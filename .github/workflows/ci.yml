@@ -112,6 +112,14 @@ jobs:
       # exist. Uses only Node built-ins, so no install step.
       - run: node scripts/check-markdown-links.mjs
 
+  package-commands:
+    name: Check documented package commands
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test scripts/check-package-commands.test.mjs
+      - run: node scripts/check-package-commands.mjs
+
   docker:
     name: Docker Images & Compose Config
     runs-on: ubuntu-latest
